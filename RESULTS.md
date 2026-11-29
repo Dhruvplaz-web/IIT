@@ -1,8 +1,35 @@
 # Evaluation Results
 
-## Summary by Version (`dev.jsonl`, 300 requests)
+## Summary by Version
 
-| Version | Score | Accuracy | Wrong Commits | Earliness | Searches/Req | Latency (ms/word) | Notes |
-|---|---:|---:|---:|---:|---:|---:|---|
-| baseline | 20.0 | 0.527 | 0 | 0.0% | ~1.0+ | — | Starter `BaselineAgent` (`evaluate.py`) |
-| v0.1-safe | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.08 | Base parser + cached `finish()` search; early commit disabled |
+| Version | Dataset | Score | Accuracy | Wrong Commits | Earliness | Searches/Req | Mean Latency |
+|---|---|---:|---:|---:|---:|---:|---:|
+| baseline (`BaselineAgent`) | `dev.jsonl` (300) | 20.0 | 0.527 | 0 | 0.0% | 1.53 | 0.00 ms/word |
+| `v0.1-safe` (gate off) | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.08 ms/word |
+| `v0.2-p2` (`QUIET_DELAY=3`, gate on) | `dev.jsonl` (300) | 40.6 | 1.000 | 0 | 1.0% | 1.02 | 0.11 ms/word |
+| `v0.2-p2` (`QUIET_DELAY=3`, gate on) | `synth.jsonl` (1800) | 40.4 | 0.994 | 21 | 3.5% | 1.12 | 0.12 ms/word |
+| `v0.2-safe` (Phase 3 selected, gate off) | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.05 ms/word |
+| `v0.2-safe` (Phase 3 selected, gate off) | `synth.jsonl` (1800) | 39.8 | 0.994 | 0 | 0.0% | 1.00 | 0.08 ms/word |
+
+## Per-Tag Breakdown on `dev.jsonl` (300 requests)
+
+| Tag (n) | Baseline Acc / Score | `v0.1-safe` Acc / Score | `v0.2-p2` (gate on) Acc / Wrong / Early / Score | `v0.2-safe` (final) Acc / Wrong / Early / Score |
+|---|---:|---:|---:|---:|
+| `code_mixed` (25) | 0.480 / 18.6 | 1.000 / 40.0 | 1.000 / 0 / 0.6% / 40.3 | 1.000 / 0 / 0.0% / 40.0 |
+| `correction` (55) | 0.473 / 17.8 | 1.000 / 40.0 | 1.000 / 0 / 0.6% / 40.3 | 1.000 / 0 / 0.0% / 40.0 |
+| `late_constraint` (50) | 0.440 / 16.7 | 1.000 / 40.0 | 1.000 / 0 / 0.8% / 40.3 | 1.000 / 0 / 0.0% / 40.0 |
+| `plain` (177) | 0.559 / 21.2 | 1.000 / 40.0 | 1.000 / 0 / 1.2% / 40.7 | 1.000 / 0 / 0.0% / 40.0 |
+
+## Per-Tag Breakdown on `data/synth.jsonl` (1,800 requests, `v0.2-safe`)
+
+| Tag (n) | Accuracy | Wrong Commits | Earliness | Score |
+|---|---:|---:|---:|---:|
+| `code_mixed` (214) | 1.000 | 0 | 0.0% | 40.0 |
+| `correction` (339) | 1.000 | 0 | 0.0% | 40.0 |
+| `late_constraint` (278) | 1.000 | 0 | 0.0% | 40.0 |
+| `typo` (138) | 0.928 | 0 | 0.0% | 37.1 |
+| `plain` (831) | 1.000 | 0 | 0.0% | 40.0 |
+
+## Phase 3 Sweep Summary (`results/sweep.csv`, 72 configs)
+- Validation split (`odd dev`, 150 requests): `val_wrong = 0` across all 72 configs; highest `val_score = 42.5197` (`QUIET_DELAY=2`, `val_earliness=4.38%`, `val_searches=1.0533`).
+- Tuning split (`synth + even dev`, 1,950 requests): `0/72` configs achieved `0` wrong commits (`tune_wrong` ranged from `31` at `QUIET_DELAY=2` to `4` at `QUIET_DELAY=5`). Per the mechanical zero-wrong rule, `ENABLE_EARLY_COMMIT` was set to `False`.
