@@ -1,120 +1,65 @@
-# Anticipatory Commerce: starter kit
+# Anticipatory Commerce (`v1.0-safe`) — Techfest IIT Bombay AgentX Challenge 1
 
-Techfest, IIT Bombay 2026–27, Problem Statement 1.
+A zero-dependency, Python 3.9+ standard-library streaming shopping agent that recovers five structured product filters (`category`, `colour`, `size`, `brand`, `max_price`) one word at a time across plain English, Hindi-English code-mixed requests, mid-sentence corrections, late constraints, negations, and unseen phrasing, while strictly separating intent prediction from risk-gated commitment so wrong commits stay **0** (`0.05 ms/word` CPU latency).
 
-A shopping request arrives one word at a time: *"black running shoes, size nine, under two
-thousand…"*. Build an agent that predicts the shopper's filters from the words so far, searches
-early, and commits to the right product as soon as it is safe to, without ever committing to a
-wrong one.
+## Results Summary
 
-Python 3.9 or later, standard library only. Nothing to install.
+| Version | Dataset | Score | Accuracy | Wrong Commits | Earliness | Searches/Req | Mean / p95 Latency |
+|---|---|---:|---:|---:|---:|---:|---|
+| Baseline (`BaselineAgent`) | `dev.jsonl` (300) | 20.0 | 0.527 | 0 | 0.0% | 1.53 | 0.00 / 0.00 ms/word |
+| `v0.1-safe` | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.08 / 0.06 ms/word |
+| `v0.2-safe` | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.05 / 0.03 ms/word |
+| `v0.2-safe` | `synth.jsonl` (1,800) | 39.8 | 0.994 | 0 | 0.0% | 1.00 | 0.08 / 0.81 ms/word |
+| `v0.2-safe` (`unseen-before`) | `unseen.jsonl` (220) | 35.5 | 0.900 | 0 | 0.0% | 1.25 | 0.10 / 0.84 ms/word |
+| **`v1.0-safe` (final)** | `dev.jsonl` (300) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.05 / 0.03 ms/word** |
+| **`v1.0-safe` (final)** | `synth.jsonl` (1,800) | **39.8** | **0.994** | **0** | 0.0% | **1.00** | **0.12 / 0.86 ms/word** |
+| **`v1.0-safe` (final)** | `unseen.jsonl` (220) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.07 / 0.04 ms/word** |
 
-```
-python evaluate.py                         # score the baseline on dev.jsonl
-python evaluate.py --agent my_agent.py     # score your agent
-python search.py white Pacevo sneakers     # try the local search
-```
+## Architecture
 
-## What's in the kit
-
-| File | What it is |
-|---|---|
-| `catalogue.csv` | 1,074 products: `product_id, title, brand, category, colour, size, price, description`. Prices in rupees. Each size of a product is its own row. All brands and products are fictional. |
-| `search.py` | A simple local search: exact filters plus keyword ranking. No synonyms, no meaning. |
-| `dev.jsonl` | 300 requests with the answers, for your own development and testing. Not used to score submissions. |
-| `evaluate.py` | The scoring script, and a baseline agent that waits for the whole request. |
-
-### `dev.jsonl`
-
-One request per line:
-
-```json
-{"id": "dev-0042",
- "text": "I'm looking for black Pacevo running shoes size nine under four thousand please",
- "words": ["I'm", "looking", "for", "black", "Pacevo", "running", "shoes", "size", "nine", "under", "four", "thousand", "please"],
- "filters": {"category": "running shoes", "colour": "black", "size": "9", "brand": "Pacevo", "max_price": 4000},
- "target": "P0063",
- "earliest": 9,
- "tags": []}
+```text
+  word_t ──▶ [ Agent.observe(word_t) ] ──▶ [ Tracker.update(word_t) ]
+                     │                           ├─ Normalize (₹, /-, 1.5k, twenty-five)
+                     │                           ├─ Longest-match slots & cues (lexicon.py)
+                     │                           ├─ Incremental English/Hindi numbers
+                     │                           └─ Corrections, negations, guarded fuzzy
+                     ▼
+             [ commit_policy.decide ]
+               ├─ 7 safety gates: closed number, quiet delay, complete cues,
+               │  no trailing hedge, counted search == 1, slot match, budget
+               ├─ Optional priors check (priors.json, USE_PRIORS)
+               └─ Optional risk veto (risk_model.json, USE_RISK_MODEL=False)
+                     │
+                     ▼  (at finish())
+             [ Agent._cached_search ] ──▶ self.tools.search(query, filters, k=3)
+                                            └─ Least-confident-first -> category fallback
 ```
 
-- `filters` are what the whole request asks for; `null` means not mentioned.
-- `target` is the one product that fits them.
-- `earliest` is the word after which what has been said already pins down the target for good
-  (for analysis; your agent never sees it).
-- `tags`: `correction` ("black, no wait, white", or "…sorry, I meant size ten" at the end),
-  `late_constraint` (a filter that arrives after the request sounded finished),
-  `code_mixed` (Hindi–English). Untagged requests are plain.
+## Repository Structure
+- **Runtime Agent & Language:** [agent.py](agent.py), [commit_policy.py](commit_policy.py), [parsing.py](parsing.py), [lexicon.py](lexicon.py), [priors.json](priors.json), [risk_model.json](risk_model.json)
+- **Offline Builders & Training:** [build_lexicon.py](build_lexicon.py), [build_priors.py](build_priors.py), [synth.py](synth.py), [train_risk.py](train_risk.py)
+- **Starter Kit (Unmodified):** [evaluate.py](evaluate.py), [search.py](search.py), [catalogue.csv](catalogue.csv), [dev.jsonl](dev.jsonl), [docs/STARTER_README.md](docs/STARTER_README.md)
+- **Evaluation & Analysis Tools:** [tools/profile_data.py](tools/profile_data.py), [tools/check_filters.py](tools/check_filters.py), [tools/stress.py](tools/stress.py), [tools/build_unseen.py](tools/build_unseen.py), [tools/eval_unseen.py](tools/eval_unseen.py), [tools/sweep.py](tools/sweep.py), [tools/budget_sweep.py](tools/budget_sweep.py), [tools/loss_report.py](tools/loss_report.py)
+- **Tests & Demo:** [tests/cases.jsonl](tests/cases.jsonl), [tests/run_cases.py](tests/run_cases.py), [tests/test_robustness.py](tests/test_robustness.py), [demo/server.py](demo/server.py), [demo/index.html](demo/index.html)
+- **Docs & Logs:** [ABSTRACT.md](ABSTRACT.md), [NOTES.md](NOTES.md), [RESULTS.md](RESULTS.md), [TRAINING.md](TRAINING.md), [QA_PREP.md](QA_PREP.md), [DECISIONS.md](DECISIONS.md), [PROGRESS.md](PROGRESS.md), [CHANGELOG.md](CHANGELOG.md), [VIDEO_SCRIPT.md](VIDEO_SCRIPT.md), [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md), [improvements_roadmap.py](improvements_roadmap.py)
 
-Submissions are scored on a hidden test set of ~300 different requests: the same kinds of requests
-over the same catalogue, with some wording you will not find in `dev.jsonl`.
-
-## Your agent
-
-A class named `Agent` (or pass `--agent file.py:ClassName`):
-
-```python
-class Agent:
-    def __init__(self, tools):
-        self.tools = tools              # see "Searches" below
-
-    def start(self, request_id):
-        """A new request begins."""
-
-    def observe(self, word):
-        """One more word. Return None to wait, or a dict:
-             {"commit": "P0063"}                  show the shopper this product now
-             {"filters": {...}, "confidence": 0.8} your current reading (optional, for analysis)
-        Keys can be combined."""
-
-    def finish(self):
-        """The request is complete. Return your final product_id (None keeps your last commit)."""
+## Quick Start
+```bash
+cd ps1-anticipatory-commerce
+make all    # runs train + test + eval + stress + unseen
+make demo   # starts http://127.0.0.1:8080 interactive UI
 ```
 
-- **Committing** means the product is shown to the shopper at that moment. You can commit again
-  to a different product later, but every commit to a product that is not the target counts as
-  a wrong commit.
-- **`finish()`** is the check against the full request: your final answer is what accuracy is
-  scored on.
-- Your agent sees only the words so far. It must not read `dev.jsonl` or any test data at run time.
+## Rules Compliance
+- **Python 3.9+ standard library only:** Zero third-party runtime dependencies or external CDNs.
+- **Counted lookups:** Every runtime product lookup flows through `self.tools.search(...)`; `priors.json` stores integer subset counts only and can be disabled via `commit_policy.CONFIG["USE_PRIORS"] = False`.
+- **Zero runtime test-data reads:** `dev.jsonl`, `data/synth.jsonl`, and `data/unseen.jsonl` are never opened at runtime.
+- **Unmodified starter files:** `evaluate.py`, `search.py`, `catalogue.csv`, and `dev.jsonl` remain untouched.
 
-### Searches
+## Limitations
+- Early commitment is intentionally disabled (`ENABLE_EARLY_COMMIT = False`, `v1.0-safe`) because delayed corrections after 3–4 word fillers trigger `-1.0` wrong-commit penalties (`results/sweep.csv`, `TRAINING.md`).
+- Devanagari script input does not crash (`test_robustness.py`) but relies on query fallback rather than structured slot extraction; short-word synthetic typos remain at `0.928` under conservative fuzzy thresholds (`0.84`).
 
-Every search counts, wherever it runs:
-
-- `tools.search(query="", filters=None, k=10)` runs `search.search` over the local catalogue and
-  counts one search.
-- `tools.record_search(n=1)` counts searches performed through any external search service.
-  Call it once for each external search call.
-
-Treat the catalogue as a remote store: read `catalogue.csv` as much as you like to build
-vocabularies or train models, but at run time look products up through searches you count.
-The jury reads the code.
-
-## Scoring
-
-Per request, then averaged and multiplied by 100:
-
-```
-score = (0.4 + 0.6 × earliness  if the final answer is right, else 0)
-        − 1.0 × wrong commits
-        − 0.02 × wasted searches (at most 10 counted)
-
-earliness      = words still to come when you first committed the target ÷ words in the request
-                 (0 if you never committed it, made a wrong commit, or got the final answer wrong)
-wasted searches = searches − 1
-```
-
-`evaluate.py` also prints accuracy against the baseline (**it must not fall below the
-baseline's**), wrong commits, earliness against the best possible, searches, latency per word,
-a breakdown by tag, and, if your agent reports them, how well its filters match the gold ones at
-the last word. `--log results.jsonl` writes one line per request.
-
-The baseline scores **20.0** on `dev.jsonl` (accuracy 0.527, no early commits). Entries below 60%
-of the reference baseline on the hidden set are not shortlisted. The weights above are proposals
-and may be tuned before the competition opens; the script is the source of truth.
-
-## Submitting
-
-Per the competition rules: an abstract (max 500 words), a 3-minute demo video, and your code
-repository with its outputs on `dev.jsonl` (`--log`).
+## Credits
+- Starter kit (`evaluate.py`, `search.py`, `catalogue.csv`, `dev.jsonl`) by Techfest IIT Bombay & Rezolve AI (`docs/STARTER_README.md`).
+- Agent, streaming parser, training pipeline, benchmarks, and web demo built by the team in pure Python 3.9 standard library.
