@@ -416,6 +416,7 @@ SIZE_SYNONYMS = {
 }
 
 SIZE_CUE_WORDS = [
+    'number',
     'waist',
     'size',
     'eu',

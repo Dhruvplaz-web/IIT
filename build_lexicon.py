@@ -366,6 +366,7 @@ SIZE_CUE_WORDS: List[str] = [
     "waist",
     "eu",
     "us",
+    "number",
 ]
 
 ENGLISH_NUMBERS: Dict[str, int] = {
