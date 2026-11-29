@@ -10,6 +10,7 @@
 | `v0.2-p2` (`QUIET_DELAY=3`, gate on) | `synth.jsonl` (1800) | 40.4 | 0.994 | 21 | 3.5% | 1.12 | 0.12 ms/word |
 | `v0.2-safe` (Phase 3 selected, gate off) | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.05 ms/word |
 | `v0.2-safe` (Phase 3 selected, gate off) | `synth.jsonl` (1800) | 39.8 | 0.994 | 0 | 0.0% | 1.00 | 0.08 ms/word |
+| `unseen-before` (`v0.2-safe`) | `unseen.jsonl` (220) | 35.5 | 0.900 | 0 | 0.0% | 1.25 | 0.10 ms/word |
 
 ## Per-Tag Breakdown on `dev.jsonl` (300 requests)
 
