@@ -1,45 +1,25 @@
 # How to Run Tests, Evaluation, and Demo
 
-All commands run from the `ps1-anticipatory-commerce/` directory using Python 3.9+ (standard library only, no external dependencies).
+All commands run from `ps1-anticipatory-commerce/` using the Python standard library only (no external packages).
 
-## 1. Unit, Robustness & Offline Filter Checks
-```bash
-python tests/run_cases.py
-python tests/test_robustness.py
-python tools/check_filters.py
-```
+> **Python Version Note:** Verified on **Python 3.12.10** (`py -0p` found no Python 3.9 binary on this machine, so Python 3.9 runtime execution is **UNVERIFIED**; Python 3.9 syntax/AST compatibility is verified statically).
 
-## 2. Synthetic Stress & Unseen-Wording Benchmarks
-```bash
-python tools/stress.py        # 1,800 synthetic requests (data/synth.jsonl)
-python tools/eval_unseen.py   # 220 unseen-wording requests (data/unseen.jsonl)
-```
+## Windows / Cross-Platform Plain Python Commands (per Makefile Target)
+GNU `make` is not installed by default on Windows. Use either `python tasks.py <target>` or these exact commands:
 
-## 3. Competition Dev Evaluation & Loss Analysis
+| Makefile Target | Exact Plain Python Command(s) |
+|---|---|
+| `make train` | `python build_lexicon.py && python build_priors.py && python synth.py && python train_risk.py && python tools/sweep.py` |
+| `make test` | `python tests/run_cases.py` and `python tests/test_robustness.py` |
+| `make check` | `python tools/check_filters.py` |
+| `make eval` | `python -c "import os; os.makedirs('results', exist_ok=True)"` then `python evaluate.py --agent agent.py --log results/dev_log.jsonl` |
+| `make stress` | `python tools/stress.py` |
+| `make unseen` | `python -c "import os; os.makedirs('results', exist_ok=True)"` then `python tools/eval_unseen.py --log results/unseen_log.jsonl` |
+| `make demo` | `python demo/server.py --port 8080` (open `http://127.0.0.1:8080`) |
+| `make all` | Runs `train`, `test`, `eval`, `stress`, `unseen` (`python tasks.py all`) |
+
+## Analysis Helpers
 ```bash
-python -c "import os; os.makedirs('results', exist_ok=True)"
-python evaluate.py --agent agent.py --log results/dev_log.jsonl
 python tools/loss_report.py
+python tools/budget_sweep.py
 ```
-Or via `Makefile`:
-```bash
-make test
-make check
-make eval
-```
-
-## 4. Rebuild Offline Artifacts & Sweeps (Optional)
-```bash
-python build_lexicon.py       # regenerates lexicon.py from catalogue.csv
-python build_priors.py        # regenerates priors.json from catalogue.csv
-python synth.py               # regenerates data/synth.jsonl (seed=42)
-python tools/build_unseen.py  # regenerates data/unseen.jsonl (seed=101)
-python tools/sweep.py         # re-runs 72-config sweep into results/sweep.csv
-python tools/budget_sweep.py  # compares budgets 0, 1, 2, 3, 5
-```
-
-## 5. Interactive Web Demo
-```bash
-python demo/server.py --port 8080
-```
-Then open `http://127.0.0.1:8080` in a browser.
