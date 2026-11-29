@@ -22,3 +22,4 @@ git push -u origin feat/v1.0
 git push origin --tags
 ```
 | Phase 2 | `c5e7dc8` | `git push origin HEAD` | FAILED | Sandbox blocks `sh.exe`/`gh auth` (`0xC0000022`) |
+| Phase 3 | `75adaae` | `git push origin HEAD` | FAILED | Sandbox blocks `sh.exe`/`gh auth` (`0xC0000022`) |

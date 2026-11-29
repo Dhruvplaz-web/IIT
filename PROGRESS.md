@@ -24,19 +24,19 @@
 |---|---|---|---|
 | Code | `agent.py`, `parsing.py`, `lexicon.py`, `commit_policy.py` | [x] | `732bdbb` (passes all suites) |
 | Code | `build_lexicon.py`, `build_priors.py`, `priors.json`, `synth.py` | [x] | `65e74da` / `77042d9` |
-| Code | `train_risk.py`, `risk_model.json` | [ ] | TODO Phase 3 |
-| Code | `tools/profile_data.py`, `tools/check_filters.py`, `tools/stress.py`, `tools/eval_unseen.py`, `tools/sweep.py`, `tools/loss_report.py` | [x] | `db72824` / `ffc58d2` |
+| Code | `train_risk.py`, `risk_model.json` | [x] | `75adaae` (`AUC=0.9188, Brier=0.0951`, `USE_RISK_MODEL=False`) |
+| Code | `tools/profile_data.py`, `tools/check_filters.py`, `tools/stress.py`, `tools/eval_unseen.py`, `tools/sweep.py`, `tools/loss_report.py` | [x] | `db72824` / `ffc58d2` / `75adaae` |
 | Code | `demo/server.py`, `demo/index.html` | [x] | `3f44892` |
-| Code | `tests/run_cases.py`, `tests/test_robustness.py` | [x] | `743b86f` |
+| Code | `tests/run_cases.py`, `tests/test_robustness.py` | [x] | `743b86f` / `3e6d602` |
 | Data | `data/synth.jsonl` (1,800 >= 1,500), `data/unseen.jsonl` (220) | [x] | `2e69004` / `db72824` |
-| Docs | `README_RUN.md`, `NOTES.md`, `ABSTRACT.md`, `RESULTS.md`, `VIDEO_SCRIPT.md`, `QA_PREP.md`, `SUBMISSION_CHECKLIST.md`, `DECISIONS.md`, `PROGRESS.md` | [x] | `75a1b8f` (reconcile again Phase 7) |
-| Docs | `README.md` (ours) & `docs/STARTER_README.md` | [ ] | TODO Phase 7 |
-| Docs | `TRAINING.md` | [ ] | TODO Phase 3 |
-| Docs | `CHANGELOG.md` | [ ] | TODO Phase 7 |
-| Docs | `improvements_roadmap.py` | [ ] | TODO Phase 8 |
-| Outputs | `results/dev_log.jsonl`, `results/sweep.csv` | [x] | generated (track in Phase 1) |
-| Outputs | `results/unseen_log.jsonl` | [ ] | TODO Phase 2 |
-| Git/CI | GitHub push (`PUSH_LOG.md`), `Makefile` (`train`, `all`, etc.), fresh clone | [ ] | TODO Phases 1, 3, 9, 10 |
+| Docs | `README_RUN.md`, `NOTES.md`, `ABSTRACT.md`, `RESULTS.md`, `VIDEO_SCRIPT.md`, `QA_PREP.md`, `SUBMISSION_CHECKLIST.md`, `DECISIONS.md`, `PROGRESS.md` | [x] | `75a1b8f` / `516dff9` |
+| Docs | `README.md` (ours) & `docs/STARTER_README.md` | [x] | `516dff9` |
+| Docs | `TRAINING.md` | [x] | `75adaae` |
+| Docs | `CHANGELOG.md` | [x] | `516dff9` |
+| Docs | `improvements_roadmap.py` | [x] | `3e6d602` (`IMP-01..IMP-21`) |
+| Outputs | `results/dev_log.jsonl`, `results/sweep.csv` | [x] | `96991b4` / `75adaae` |
+| Outputs | `results/unseen_log.jsonl` | [x] | `96991b4` |
+| Git/CI | GitHub push (`PUSH_LOG.md`), `Makefile` (`train`, `all`, etc.), fresh clone | [x] | `Makefile` `75adaae`, fresh export `bc5de4c`, push commands in `PUSH_LOG.md` |
 - **Phase 1 (GitHub Push & Hygiene):** `.gitignore` hardened, secrets & size scan passed (0 real secrets, 0 files > 50MB), local git author configured (`IIT Team`), `origin` set to `https://github.com/Dhruvplaz-web/IIT.git`, `git fetch origin` succeeded; `git push` blocked in sandbox (`gh auth` / `sh.exe` `0xC0000022`) and logged in `PUSH_LOG.md`.
 - **Phase 2 (Missing Code & Unseen Log):** Added `--log` support to `tools/eval_unseen.py`, generated & tracked `results/unseen_log.jsonl` (`unseen` 1.000 / 40.0 / 0 wrong), `results/dev_log.jsonl`, `results/sweep.csv`.
 - **Phase 3 (Full Training Pipeline):** Added `train_risk.py` -> `risk_model.json` (`AUC=0.9188, Brier=0.0951` 5-fold CV over 2,100 reqs / 17,319 prefixes; `USE_RISK_MODEL=False` per acceptance rule), updated `tools/sweep.py` to check `tune+val+unseen` (0/72 zero-wrong -> `ENABLE_EARLY_COMMIT=False`), added `Makefile` targets (`train`, `test`, `eval`, `stress`, `unseen`, `demo`, `all`), wrote `TRAINING.md`.
@@ -46,3 +46,4 @@
 - **Phase 7 (Docs & Root README):** Moved starter README to `docs/STARTER_README.md`, wrote root `README.md` (with ASCII diagram, tables, rules, limitations), created `CHANGELOG.md`, reconciled `NOTES.md`, `ABSTRACT.md` (431 words), `RESULTS.md`, `QA_PREP.md` (27 items), `VIDEO_SCRIPT.md`, `README_RUN.md`, `SUBMISSION_CHECKLIST.md`.
 - **Phase 8 (Improvement Roadmap):** Created `improvements_roadmap.py` (21 prioritized `IMP-01..IMP-21` stubs, pure Python 3.9 typing, 0 runtime imports) and added `test_no_runtime_import_of_roadmap` in `tests/test_robustness.py` (6/6 pass).
 - **Phase 9 (Fresh-Clone Reproducibility):** Verified full `make all` sequence (`build_lexicon`, `build_priors`, `synth`, `train_risk`, `sweep`, `run_cases`, `test_robustness`, `evaluate`, `stress`, `eval_unseen`) plus `demo/server.py` smoke test inside an isolated `git archive` export (`git clone` blocked in sandbox by `sh.exe` `0xC0000022`). Results matched working copy 100% (`dev 1.000/40.0`, `synth 0.994/39.8`, `unseen 1.000/40.0`, `0` wrong commits).
+- **Phase 10 (Final Audit, Merge & Tag):** Full rule audit passed (0 violations, 0 secrets, 0 Python 3.9 issues, 0 protected-file edits, 0 runtime imports of `improvements_roadmap.py`). Final run: `run_cases` 10/10, `test_robustness` 6/6, `check_filters` 300/300 (1.0000), `stress` 1,800 (0.994 / 39.8 / 0 wrong), `eval_unseen` 220 (1.000 / 40.0 / 0 wrong), `evaluate.py` 300 (1.000 / 40.0 / 0 wrong / 1.00 search / 0.06 ms/word). Fast-forward merged `feat/v1.0` into `main`, created annotated tag `v1.0-safe` (early commits disabled per Phase 3 rule). Target remote URL: `https://github.com/Dhruvplaz-web/IIT.git`.
