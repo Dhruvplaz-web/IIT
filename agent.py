@@ -1,37 +1,71 @@
-"""Base anticipatory shopping agent (no early commits).
+"""Anticipatory shopping agent with risk-gated early search & commit.
 
 Python 3.9 compatible, standard library only. Never reads dev.jsonl or
-catalogue.csv at runtime; looks up products exclusively via self.tools.search.
+test data at runtime; looks up products exclusively via self.tools.search.
 """
+import json
+import logging
+from pathlib import Path
 from typing import Callable, Dict, FrozenSet, List, Optional, Tuple
 
 import commit_policy
 from parsing import Tracker
 
+ROOT = Path(__file__).resolve().parent
+logger = logging.getLogger("anticipatory_agent")
+
 CONFIG = {
     "slot_keys": ("category", "colour", "size", "brand", "max_price"),
+    "prior_fields": ("category", "colour", "size", "brand"),
+    "priors_path": ROOT / "priors.json",
+    "risk_model_path": ROOT / "risk_model.json",
     "search_k": 3,
 }
 
 
+def _load_priors(path: Path) -> Dict[str, int]:
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _prior_key(filters: Dict[str, object]) -> str:
+    parts = []
+    for k in CONFIG["prior_fields"]:
+        val = filters.get(k)
+        if val is not None and str(val).strip() != "":
+            parts.append(f"{k}={str(val).strip().lower()}")
+    return "|".join(parts)
+
+
 class Agent:
-    """Word-by-word filter-tracking shopping agent."""
+    """Streaming filter-tracking shopping agent with gated early commit."""
 
     def __init__(self, tools, tracker_factory: Callable[[], Tracker] = Tracker) -> None:
         self.tools = tools
         self.tracker_factory = tracker_factory
+        self.priors: Dict[str, int] = _load_priors(CONFIG["priors_path"])
         self.search_cache: Dict[FrozenSet[Tuple[str, object]], List[dict]] = {}
         self.tracker: Optional[Tracker] = None
+        self.request_id: str = ""
         self.words: List[str] = []
         self.searches_used: int = 0
+        self.last_searched_key: Optional[FrozenSet[Tuple[str, object]]] = None
+        self.committed_id: Optional[str] = None
+        self.correction_since_commit: bool = False
+        self.commit_traces: List[str] = []
 
     def start(self, request_id: str) -> None:
         """Reset per-request tracker, word buffer, and search cache."""
-        _ = request_id
+        self.request_id = str(request_id)
         self.tracker = self.tracker_factory()
         self.words = []
         self.searches_used = 0
         self.search_cache = {}
+        self.last_searched_key = None
+        self.committed_id = None
+        self.correction_since_commit = False
+        self.commit_traces = []
 
     def _extract_filters(self, state: dict) -> Tuple[Dict[str, object], float]:
         slots = state["slots"]
@@ -45,18 +79,18 @@ class Agent:
         min_conf = min(confs) if confs else 0.0
         return filters, min_conf
 
-    def observe(self, word: str) -> Optional[dict]:
-        """Update tracker on one incoming word; never searches or commits early."""
-        assert self.tracker is not None
-        self.words.append(word)
-        state = self.tracker.update(word)
-        _action = commit_policy.decide(state, len(self.words), self.searches_used)
-        filters, min_conf = self._extract_filters(state)
-        return {"filters": filters, "confidence": min_conf}
+    def _lookup_prior(self, filters: Dict[str, object]) -> Optional[int]:
+        if not self.priors:
+            return None
+        key = _prior_key(filters)
+        if not key:
+            return None
+        return self.priors.get(key, 0)
 
     def _cached_search(self, query: str, filters: Dict[str, object]) -> List[dict]:
         active = {k: v for k, v in filters.items() if v is not None}
         key = frozenset(active.items())
+        self.last_searched_key = key
         if key in self.search_cache:
             return self.search_cache[key]
         hits = self.tools.search(query, active, k=CONFIG["search_k"])
@@ -64,8 +98,65 @@ class Agent:
         self.search_cache[key] = hits
         return hits
 
+    def _build_decision_state(self, state: dict, filters: Dict[str, object]) -> dict:
+        active = {k: v for k, v in filters.items() if v is not None}
+        key = frozenset(active.items())
+        d_state = dict(state)
+        d_state["prior_count"] = self._lookup_prior(active)
+        d_state["slots_changed_since_search"] = key != self.last_searched_key
+        d_state["cached_hits"] = self.search_cache.get(key)
+        return d_state
+
+    def observe(self, word: str) -> Optional[dict]:
+        """Update tracker on one word and consult commit_policy for search/commit."""
+        assert self.tracker is not None
+        self.words.append(word)
+        pos = len(self.words)
+        state = self.tracker.update(word)
+        filters, min_conf = self._extract_filters(state)
+
+        if self.committed_id is not None and state.get("recent_correction"):
+            if not self.correction_since_commit:
+                self.correction_since_commit = True
+                logger.warning(
+                    "POST-COMMIT CORRECTION req=%s word=%d committed=%s token=%r",
+                    self.request_id, pos, self.committed_id, word,
+                )
+
+        d_state = self._build_decision_state(state, filters)
+        action = commit_policy.decide(d_state, pos, self.searches_used)
+
+        if action == "search":
+            query = " ".join(self.words)
+            self._cached_search(query, filters)
+            d_state = self._build_decision_state(state, filters)
+            action = commit_policy.decide(d_state, pos, self.searches_used)
+
+        out: Dict[str, object] = {"filters": filters, "confidence": min_conf}
+
+        if action == "commit":
+            hits = d_state["cached_hits"] or []
+            if len(hits) == 1:
+                pid = hits[0]["product_id"]
+                allow_commit = self.committed_id is None or (
+                    self.committed_id != pid and self.correction_since_commit
+                )
+                if allow_commit:
+                    self.committed_id = pid
+                    self.correction_since_commit = False
+                    trace = (
+                        f"commit req={self.request_id} word={pos} pid={pid} "
+                        f"candidates=1 quiet={state['words_since_change']} "
+                        f"searches={self.searches_used}"
+                    )
+                    self.commit_traces.append(trace)
+                    logger.info(trace)
+                    out["commit"] = pid
+
+        return out
+
     def finish(self) -> Optional[str]:
-        """Search with finalized filters; relax least-confident slot on zero hits."""
+        """Re-verify the full request with finalized filters and return product_id."""
         assert self.tracker is not None
         state = self.tracker.finalize()
         slots = state["slots"]

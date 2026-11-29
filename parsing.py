@@ -22,6 +22,11 @@ CONFIG = {
     "conf_size_bare": 0.85,
     "conf_fuzzy": 0.7,
     "min_plausible_price": 50,
+    "hedge_tokens": {
+        "and", "oh", "also", "plus", "in", "from", "by", "with", "or", "but",
+        "not", "except", "unless", "if", "make", "sure", "actually", "sorry",
+        "wait", "oops", "rather", "instead", "nahi", "nahin", "nhi", "matlab", "no",
+    },
     "stopwords": {
         "about", "after", "again", "around", "before", "being", "between",
         "brother", "chahiye", "could", "daily", "doing", "during", "every",
@@ -244,6 +249,8 @@ class Tracker:
         self._num_saw_multiplier: bool = False
         self._last_closed_num: Optional[Tuple[int, int]] = None  # (value, token_idx)
         self._size_candidate: Optional[str] = None
+        self._last_size_end_idx: int = -1
+        self._last_token_revisable: bool = False
 
     def _set_slot(
         self,
@@ -268,6 +275,9 @@ class Tracker:
             self.pending_correction = False
         if slot == "max_price":
             self.price_cue_ttl = 0
+        if slot == "size":
+            self._last_size_end_idx = end_idx
+        self._last_token_revisable = True
         return True
 
     def _undo_overlapped_slots(self, start_idx: int, end_idx: int) -> None:
@@ -415,7 +425,10 @@ class Tracker:
                             "size", _NUMERIC_SIZES[str(val)], CONFIG["conf_exact"], num_end - 1, c_end, force=True
                         )
                         self._last_closed_num = None
-                self.size_cue_ttl = CONFIG["size_cue_ttl_words"]
+                if self._last_size_end_idx == idx:
+                    self.size_cue_ttl = 0
+                else:
+                    self.size_cue_ttl = CONFIG["size_cue_ttl_words"]
 
             # Notice "₹" or "rs" is a pre-price cue; avoid consuming it as anything else
             if phrase_str in _PRE_CUES_SET or phrase_str in _POST_CUES_SET or phrase_str in _CORR_SET or phrase_str in _SIZE_CUE_SET:
@@ -574,6 +587,7 @@ class Tracker:
         if self.size_cue_ttl > 0:
             self.size_cue_ttl -= 1
 
+        self._last_token_revisable = False
         any_change = False
         for i, tok in enumerate(sub_tokens):
             end_punct = has_end_punct and (i == len(sub_tokens) - 1)
@@ -595,9 +609,16 @@ class Tracker:
         return self.state()
 
     def state(self) -> dict:
+        cue_pending = bool(self.price_cue_ttl > 0 or self.size_cue_ttl > 0)
+        trailing_hedge = bool(
+            self.tokens and (self.tokens[-1] in CONFIG["hedge_tokens"] or self.pending_correction)
+        )
         return {
             "slots": dict(self.slots),
             "number_open": self.number_open,
             "recent_correction": self.correction_ttl > 0,
             "words_since_change": self.words_since_change,
+            "cue_pending": cue_pending,
+            "trailing_hedge": trailing_hedge,
+            "last_token_revisable": self._last_token_revisable,
         }
