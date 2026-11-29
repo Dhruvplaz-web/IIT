@@ -99,6 +99,8 @@ def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
                 {k: v for k, v in prev_slots.items() if v is not None},
                 k=10,
             )
+            if not hits:
+                hits = probe_tools.search(final_pid, {}, k=10)
             for h in hits:
                 if h["product_id"] == final_pid:
                     final_product = h
@@ -158,7 +160,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        if self.path in ("/", "/index.html"):
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/index.html"):
             html = CONFIG["html_path"].read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -166,7 +169,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(html)
             return
-        if self.path == "/api/health":
+        if path == "/api/health":
             self._send_json(200, {
                 "status": "ok",
                 "enable_early_commit": bool(commit_policy.CONFIG["ENABLE_EARLY_COMMIT"]),
@@ -178,18 +181,31 @@ class DemoHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
-        if self.path != "/api/simulate":
+        path = self.path.split("?", 1)[0]
+        if path != "/api/simulate":
             self._send_json(404, {"error": "not found"})
             return
-        length = int(self.headers.get("Content-Length", "0"))
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self._send_json(400, {"error": "invalid content-length"})
+            return
+        if length < 0:
+            self._send_json(400, {"error": "invalid content-length"})
+            return
         raw = self.rfile.read(length) if length > 0 else b"{}"
         try:
             req = json.loads(raw.decode("utf-8"))
         except ValueError:
             self._send_json(400, {"error": "invalid json"})
             return
-        text = str(req.get("text", ""))
-        gate_mode = str(req.get("gate_mode", "config"))
+        if not isinstance(req, dict):
+            self._send_json(400, {"error": "json body must be an object"})
+            return
+        raw_text = req.get("text", "")
+        text = "" if raw_text is None else str(raw_text)
+        raw_mode = req.get("gate_mode", "config")
+        gate_mode = "config" if raw_mode is None else str(raw_mode)
         result = simulate_request(text, gate_mode=gate_mode)
         self._send_json(200, result)
 
