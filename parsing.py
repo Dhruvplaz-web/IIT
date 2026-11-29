@@ -22,6 +22,10 @@ CONFIG = {
     "conf_size_bare": 0.85,
     "conf_fuzzy": 0.7,
     "min_plausible_price": 50,
+    "non_size_followers": {
+        "year", "years", "yr", "yrs", "month", "months", "day", "days",
+        "pair", "pairs", "piece", "pieces", "item", "items", "people", "times",
+    },
     "hedge_tokens": {
         "and", "oh", "also", "plus", "in", "from", "by", "with", "or", "but",
         "not", "except", "unless", "if", "make", "sure", "actually", "sorry",
@@ -79,6 +83,10 @@ def _build_phrase_tables():
         key = " ".join(m.lower().split())
         if key not in cue_phrases:
             cue_phrases[key] = "late"
+    for m in lexicon.NEGATION_MARKERS:
+        key = " ".join(m.lower().split())
+        if key not in cue_phrases:
+            cue_phrases[key] = "negation"
     for m in lexicon.PRICE_CUES:
         key = " ".join(m.lower().split())
         cue_phrases[key] = "price_pre"
@@ -126,10 +134,12 @@ _ALL_MULTIPLIERS.update(lexicon.HINDI_MULTIPLIERS)
 _POST_CUES_SET: Set[str] = {" ".join(m.lower().split()) for m in lexicon.POST_PRICE_CUES}
 _PRE_CUES_SET: Set[str] = {" ".join(m.lower().split()) for m in lexicon.PRICE_CUES}
 _CORR_SET: Set[str] = {" ".join(m.lower().split()) for m in lexicon.CORRECTION_MARKERS}
+_NEG_SET: Set[str] = {" ".join(m.lower().split()) for m in lexicon.NEGATION_MARKERS}
 _SIZE_CUE_SET: Set[str] = {" ".join(m.lower().split()) for m in lexicon.SIZE_CUE_WORDS}
 
 _DIGIT_K_RE = re.compile(r"^(\d+(?:\.\d+)?)k$")
 _DIGIT_RE = re.compile(r"^\d+(?:\.\d+)?$")
+_NUM_PART_SET: Set[str] = set(_ALL_NUM_WORDS) | set(_ALL_MULTIPLIERS)
 
 
 def _normalize_raw_word(raw_word: str) -> Tuple[List[str], bool]:
@@ -145,6 +155,9 @@ def _normalize_raw_word(raw_word: str) -> Tuple[List[str], bool]:
         return [], has_end_punct
 
     low = cleaned.lower()
+    # Strip Indian currency suffix like "1500/-"
+    if low.endswith("/-"):
+        low = low[:-2]
     # Remove thousands commas inside numbers like 1,500
     low = re.sub(r"(?<=\d),(?=\d)", "", low)
 
@@ -168,7 +181,18 @@ def _normalize_raw_word(raw_word: str) -> Tuple[List[str], bool]:
         # Strip stray trailing punctuation inside
         low = low.strip(".,;:!?")
         if low:
-            tokens.append(low)
+            # Split hyphenated compound number words like "twenty-five"
+            if "-" in low and low not in _SLOT_PHRASES and low not in _CUE_PHRASES:
+                parts = [p for p in low.split("-") if p]
+                if parts and all(
+                    p in _NUM_PART_SET or _DIGIT_RE.match(p) or _DIGIT_K_RE.match(p)
+                    for p in parts
+                ):
+                    tokens.extend(parts)
+                else:
+                    tokens.append(low)
+            else:
+                tokens.append(low)
 
     return tokens, has_end_punct
 
@@ -238,6 +262,7 @@ class Tracker:
         self.pending_correction: bool = False
         self.price_cue_ttl: int = 0
         self.size_cue_ttl: int = 0
+        self.negation_ttl: int = 0
 
         # Incremental number accumulator state
         self.number_open: bool = False
@@ -245,6 +270,7 @@ class Tracker:
         self._num_current: float = 0.0
         self._num_prefix_mod: float = 0.0
         self._num_has_price_cue: bool = False
+        self._num_has_size_cue: bool = False
         self._num_start_idx: Optional[int] = None
         self._num_saw_multiplier: bool = False
         self._last_closed_num: Optional[Tuple[int, int]] = None  # (value, token_idx)
@@ -322,6 +348,7 @@ class Tracker:
         self._num_current = 0.0
         self._num_prefix_mod = 0.0
         self._num_has_price_cue = False
+        self._num_has_size_cue = False
         self._num_start_idx = None
         self._num_saw_multiplier = False
         self._size_candidate = None
@@ -344,6 +371,16 @@ class Tracker:
                     end_idx,
                     force=True,
                 )
+            elif self._num_has_size_cue and str(val) in _NUMERIC_SIZES:
+                changed = self._set_slot(
+                    "size",
+                    _NUMERIC_SIZES[str(val)],
+                    CONFIG["conf_exact"],
+                    start_idx,
+                    end_idx,
+                    force=True,
+                )
+                self.size_cue_ttl = 0
             elif self._size_candidate is not None and not self._num_saw_multiplier:
                 changed = self._set_slot(
                     "size",
@@ -390,21 +427,28 @@ class Tracker:
                 changed |= self._close_open_number(idx)
                 self.pending_correction = True
                 self.correction_ttl = CONFIG["correction_window_words"] + 1
-            elif kind == "price_pre":
+                self.negation_ttl = 0
+            elif kind == "negation":
                 changed |= self._close_open_number(idx)
-                self.price_cue_ttl = CONFIG["price_cue_ttl_words"]
-            elif kind == "price_post":
-                # Promote an open or just-closed number to max_price
-                if self.number_open or self._num_start_idx is not None:
-                    self._num_has_price_cue = True
+                self.negation_ttl = 2
+            elif kind in ("price_pre", "price_post"):
+                promoted_post = False
+                if phrase_str in _POST_CUES_SET:
+                    if self.number_open or self._num_start_idx is not None:
+                        self._num_has_price_cue = True
+                        changed |= self._close_open_number(idx)
+                        promoted_post = True
+                    elif self._last_closed_num is not None:
+                        val, num_end = self._last_closed_num
+                        if c_start - num_end <= CONFIG["post_cue_max_gap_words"] and val >= CONFIG["min_plausible_price"]:
+                            changed |= self._set_slot(
+                                "max_price", val, CONFIG["conf_exact"], num_end - 1, c_end, force=True
+                            )
+                            self._last_closed_num = None
+                            promoted_post = True
+                if kind == "price_pre" and not promoted_post:
                     changed |= self._close_open_number(idx)
-                elif self._last_closed_num is not None:
-                    val, num_end = self._last_closed_num
-                    if c_start - num_end <= CONFIG["post_cue_max_gap_words"] and val >= CONFIG["min_plausible_price"]:
-                        changed |= self._set_slot(
-                            "max_price", val, CONFIG["conf_exact"], num_end - 1, c_end, force=True
-                        )
-                        self._last_closed_num = None
+                    self.price_cue_ttl = CONFIG["price_cue_ttl_words"]
             elif kind == "size_cue":
                 # e.g. "8 UK" or "32 waist" or "L size"
                 self.price_cue_ttl = 0
@@ -431,7 +475,7 @@ class Tracker:
                     self.size_cue_ttl = CONFIG["size_cue_ttl_words"]
 
             # Notice "₹" or "rs" is a pre-price cue; avoid consuming it as anything else
-            if phrase_str in _PRE_CUES_SET or phrase_str in _POST_CUES_SET or phrase_str in _CORR_SET or phrase_str in _SIZE_CUE_SET:
+            if phrase_str in _PRE_CUES_SET or phrase_str in _POST_CUES_SET or phrase_str in _CORR_SET or phrase_str in _SIZE_CUE_SET or phrase_str in _NEG_SET:
                 # Special case: "no" is also in CORRECTION_MARKERS, already handled above.
                 # Only return early if this phrase isn't also a slot phrase.
                 if phrase_str not in _SLOT_PHRASES:
@@ -446,12 +490,27 @@ class Tracker:
             # Close any open price number before applying a slot
             if self.number_open or self._num_start_idx is not None:
                 changed |= self._close_open_number(s_start)
+            if self.negation_ttl > 0:
+                self.negation_ttl = 0
+                return changed
             if s_end - s_start > 1:
                 self._undo_overlapped_slots(s_start, s_end)
                 self._undo_overlapped_cues(s_start, s_end)
             changed |= self._set_slot(slot, canon, conf, s_start, s_end)
             if has_end_punct and self.number_open:
                 changed |= self._close_open_number(n)
+            return changed
+
+        # Non-size distractor followers ("8 year old", "3 pairs") cancel bare numeric size candidates
+        if tok in CONFIG["non_size_followers"]:
+            if self.number_open or self._num_start_idx is not None:
+                self._size_candidate = None
+                self._num_has_size_cue = False
+                if not self._num_has_price_cue:
+                    self._reset_number()
+                else:
+                    changed |= self._close_open_number(idx)
+            self._last_closed_num = None
             return changed
 
         # 3. Check numeric sizes when explicit size cue is active (and not price cue)
@@ -464,7 +523,9 @@ class Tracker:
 
         if tok in _ALL_NUM_WORDS:
             int_val = int(_ALL_NUM_WORDS[tok])
-            if str(int_val) in _NUMERIC_SIZES and self.size_cue_ttl > 0 and self.price_cue_ttl == 0:
+            # Defer tens words ("twenty", "thirty") so "waist thirty four" combines into 34
+            is_tens = int_val >= 20 and int_val % 10 == 0
+            if not is_tens and self._num_start_idx is None and str(int_val) in _NUMERIC_SIZES and self.size_cue_ttl > 0 and self.price_cue_ttl == 0:
                 changed |= self._set_slot(
                     "size", _NUMERIC_SIZES[str(int_val)], CONFIG["conf_exact"], idx, n, force=True
                 )
@@ -486,6 +547,10 @@ class Tracker:
         # Non-number token arrived -> close any open number first
         if self.number_open or self._num_start_idx is not None:
             changed |= self._close_open_number(idx)
+
+        if self.negation_ttl > 0:
+            self.negation_ttl = 0
+            return changed
 
         # 5. Last-resort guarded fuzzy match for single token (>=5 chars)
         fuzzy = _fuzzy_lookup(tok)
@@ -549,6 +614,7 @@ class Tracker:
             if self._num_start_idx is None:
                 self._num_start_idx = idx
                 self._num_has_price_cue = self.price_cue_ttl > 0
+                self._num_has_size_cue = self.size_cue_ttl > 0 and not self._num_has_price_cue
                 if val.is_integer() and str(int(val)) in _NUMERIC_SIZES and not self._num_has_price_cue:
                     self._size_candidate = _NUMERIC_SIZES[str(int(val))]
             if self._num_prefix_mod != 0.0:
@@ -556,6 +622,13 @@ class Tracker:
                 self._num_prefix_mod = 0.0
                 self._size_candidate = None
             self._num_current += val
+            if (
+                not self._num_has_price_cue
+                and not self._num_saw_multiplier
+                and self._num_current.is_integer()
+                and str(int(self._num_current)) in _NUMERIC_SIZES
+            ):
+                self._size_candidate = _NUMERIC_SIZES[str(int(self._num_current))]
             self.number_open = True
             return True
 
@@ -586,6 +659,8 @@ class Tracker:
             self.price_cue_ttl -= 1
         if self.size_cue_ttl > 0:
             self.size_cue_ttl -= 1
+        if self.negation_ttl > 0:
+            self.negation_ttl -= 1
 
         self._last_token_revisable = False
         any_change = False
@@ -593,6 +668,8 @@ class Tracker:
             end_punct = has_end_punct and (i == len(sub_tokens) - 1)
             if self._process_token(tok, end_punct):
                 any_change = True
+            if end_punct:
+                self.negation_ttl = 0
 
         if any_change:
             self.words_since_change = 0

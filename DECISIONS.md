@@ -23,3 +23,8 @@
 ## 2026-11-29 — Phase 4: Learned Risk Model (Skipped)
 - **Decision:** Skipped Phase 4 (`train_risk.py`, `risk_model.json`).
 - **Why:** Phase 4 is gated on `"Only if Phase 3 found a safe config"`. Because Phase 3 found 0 zero-wrong configs across the grid and set `ENABLE_EARLY_COMMIT = False`, there is no active early-commit baseline for a learned veto layer to gate.
+
+## 2026-11-29 — Phase 2 (v1.0): Generalisation on Unseen Wording
+- **Decision:** Kept 2 generalisation rounds across `build_lexicon.py` (`lexicon.py`) and `parsing.py`: (1) Indian `/-` price suffix stripping, hyphenated compound number splitting (`twenty-five`), dual pre/post price-cue promotion (`rupees`/`budget`/`max`), multiword English size numbers (`waist thirty four` / `thirty four waist`), non-size follower filtering (`3 pairs`, `8 year old`), negation markers (`not`, `anything but`, etc.) with `negation_ttl`, and expanded general retail categories/correction/late markers.
+- **Why:** Passed the freeze-and-revert rule cleanly (`dev` stayed 1.000 / 40.0, `synth` stayed 0.994 / 39.8, `wrong commits = 0` everywhere) while boosting `unseen.jsonl` from `0.900` (`35.5`) to `1.000` (`40.0`) with `1.00` search/request.
+- **Numbers:** `unseen-before` 0.900 / 35.5 -> `unseen-after` 1.000 / 40.0 (`220/220` exact).
