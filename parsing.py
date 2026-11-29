@@ -188,7 +188,7 @@ def _fuzzy_lookup(token: str) -> Optional[Tuple[str, str, float]]:
         return None
     max_dist = 1 if len(token) <= 7 else 2
     best: Optional[Tuple[float, str, str]] = None
-    second_score = 0.0
+    second_diff_score = 0.0
     for surface, slot, canon in _FUZZY_VOCAB:
         if abs(len(surface) - len(token)) > max_dist:
             continue
@@ -199,15 +199,15 @@ def _fuzzy_lookup(token: str) -> Optional[Tuple[str, str, float]]:
         if ratio < CONFIG["fuzzy_min_ratio"]:
             continue
         if best is None or ratio > best[0]:
-            if best is not None:
-                second_score = best[0]
+            if best is not None and (best[1], best[2]) != (slot, canon):
+                second_diff_score = best[0]
             best = (ratio, slot, canon)
-        elif ratio > second_score:
-            second_score = ratio
+        elif (best[1], best[2]) != (slot, canon) and ratio > second_diff_score:
+            second_diff_score = ratio
     if best is None:
         return None
     # Avoid ambiguous ties between different canonical values
-    if second_score >= best[0] - 0.01:
+    if second_diff_score >= best[0] - 0.01:
         return None
     return best[1], best[2], CONFIG["conf_fuzzy"]
 
