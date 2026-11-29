@@ -23,8 +23,83 @@ CONFIG = {
     "host": "127.0.0.1",
     "port": 8080,
     "html_path": ROOT / "demo" / "index.html",
+    "static_facts_path": ROOT / "demo" / "static_facts.json",
     "slot_keys": ("category", "colour", "size", "brand", "max_price"),
+    "metric_logs": (
+        ("dev", "results/dev_log.jsonl", True),
+        ("unseen", "results/unseen_log.jsonl", True),
+        ("holdout", "results/holdout_log.jsonl", False),
+    ),
 }
+
+CATALOGUE_SIZE = len(Tools().search("", {}, k=5000))
+
+
+def _load_static_facts() -> dict:
+    path = CONFIG["static_facts_path"]
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return {}
+
+
+def compute_metrics() -> Dict[str, object]:
+    """Read results/*.jsonl logs and static_facts.json without touching runtime data."""
+    sets: List[dict] = []
+    missing: List[dict] = []
+    for name, rel_path, used_for_tuning in CONFIG["metric_logs"]:
+        path = ROOT / rel_path
+        if not path.exists():
+            missing.append({"name": name, "file": rel_path})
+            continue
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        n = len(rows)
+        if n == 0:
+            missing.append({"name": name, "file": rel_path})
+            continue
+        acc = sum(1 for r in rows if r.get("correct")) / n
+        score = (sum(float(r.get("score", 0.0)) for r in rows) / n) * 100.0
+        wrong_commits = sum(int(r.get("wrong_commits", 0)) for r in rows)
+        searches = sum(float(r.get("searches", 0)) for r in rows) / n
+        early_share = sum(float(r.get("early_share", 0.0)) for r in rows) / n
+
+        all_tags = sorted({t for r in rows for t in r.get("tags", [])}) + ["plain"]
+        by_tag: Dict[str, dict] = {}
+        for tag in all_tags:
+            sub = [
+                r for r in rows
+                if (tag in r.get("tags", [])) or (tag == "plain" and not r.get("tags"))
+            ]
+            if sub:
+                sn = len(sub)
+                by_tag[tag] = {
+                    "n": sn,
+                    "accuracy": round(sum(1 for r in sub if r.get("correct")) / sn, 4),
+                    "score": round((sum(float(r.get("score", 0.0)) for r in sub) / sn) * 100.0, 2),
+                }
+
+        sets.append({
+            "name": name,
+            "file": rel_path,
+            "n": n,
+            "accuracy": round(acc, 4),
+            "score": round(score, 2),
+            "wrong_commits": wrong_commits,
+            "searches": round(searches, 3),
+            "early_share": round(early_share, 4),
+            "used_for_tuning": bool(used_for_tuning),
+            "kind": "measured",
+            "by_tag": by_tag,
+        })
+
+    return {
+        "catalogue_size": CATALOGUE_SIZE,
+        "sets": sets,
+        "missing": missing,
+        "static_facts": _load_static_facts(),
+    }
 
 
 def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
@@ -38,14 +113,20 @@ def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
 
     # Separate Tools observer only for UI candidate-count & product-card lookup
     probe_tools = Tools()
-    catalogue_by_id = {p["product_id"]: p for p in probe_tools.search("", {}, k=2000)}
+    catalogue_by_id = {
+        p["product_id"]: p for p in probe_tools.search("", {}, k=max(2000, CATALOGUE_SIZE))
+    }
 
     steps: List[dict] = []
     prev_slots: Dict[str, object] = {k: None for k in CONFIG["slot_keys"]}
 
-    for idx, word in enumerate(words, 1):
-        out = agent.observe(word) or {}
-        state = agent.tracker.state() if agent.tracker is not None else {}
+    def build_step(
+        idx: int,
+        word: str,
+        state: dict,
+        commit_val: object,
+        is_final: bool = False,
+    ) -> dict:
         slots_raw = state.get("slots", {})
         slot_detail = {}
         active_filters = {}
@@ -63,11 +144,11 @@ def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
             prev_slots[k] = val
 
         if active_filters:
-            candidates = len(probe_tools.search("", active_filters, k=2000))
+            candidates = len(probe_tools.search("", active_filters, k=max(2000, CATALOGUE_SIZE)))
         else:
             candidates = len(catalogue_by_id)
 
-        steps.append({
+        return {
             "index": idx,
             "word": word,
             "slots": slot_detail,
@@ -80,11 +161,21 @@ def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
             "trailing_hedge": bool(state.get("trailing_hedge", False)),
             "words_since_change": int(state.get("words_since_change", 0)),
             "searches_so_far": agent_tools.searches,
-            "commit": out.get("commit"),
-        })
+            "commit": commit_val,
+            "final": bool(is_final),
+        }
+
+    for idx, word in enumerate(words, 1):
+        out = agent.observe(word) or {}
+        state = agent.tracker.state() if agent.tracker is not None else {}
+        steps.append(build_step(idx, word, state, out.get("commit"), is_final=False))
 
     final_pid = agent.finish()
     final_product = catalogue_by_id.get(final_pid) if final_pid else None
+
+    if words:
+        fin_state = agent.tracker.state() if agent.tracker is not None else {}
+        steps.append(build_step(len(words) + 1, "finish()", fin_state, None, is_final=True))
 
     # Run BaselineAgent side-by-side
     base_tools = Tools()
@@ -98,6 +189,7 @@ def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
     return {
         "words": words,
         "total_words": len(words),
+        "catalogue_size": len(catalogue_by_id),
         "gate_active": bool(commit_policy.CONFIG["ENABLE_EARLY_COMMIT"]),
         "quiet_delay": int(commit_policy.CONFIG["QUIET_DELAY"]),
         "steps": steps,
@@ -136,6 +228,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(html)
             return
+        if path == "/favicon.ico":
+            self.send_response(204)
+            self.end_headers()
+            return
         if path == "/api/health":
             self._send_json(200, {
                 "status": "ok",
@@ -143,7 +239,11 @@ class DemoHandler(BaseHTTPRequestHandler):
                 "quiet_delay": int(commit_policy.CONFIG["QUIET_DELAY"]),
                 "min_slots_filled": int(commit_policy.CONFIG["MIN_SLOTS_FILLED"]),
                 "use_priors": bool(commit_policy.CONFIG["USE_PRIORS"]),
+                "catalogue_size": CATALOGUE_SIZE,
             })
+            return
+        if path == "/api/metrics":
+            self._send_json(200, compute_metrics())
             return
         self._send_json(404, {"error": "not found"})
 

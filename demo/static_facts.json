@@ -1,0 +1,64 @@
+{
+  "baseline": {
+    "name": "BaselineAgent (starter)",
+    "dataset": "dev.jsonl",
+    "n": 300,
+    "score": 20.0,
+    "accuracy": 0.527,
+    "wrong_commits": 0,
+    "early_share": 0.0,
+    "searches": 1.53,
+    "mean_latency_ms": 0.00,
+    "used_for_tuning": true,
+    "kind": "measured",
+    "source": "RESULTS.md"
+  },
+  "synth": {
+    "name": "synth",
+    "file": "data/synth.jsonl",
+    "n": 1800,
+    "score": 39.8,
+    "accuracy": 0.994,
+    "wrong_commits": 0,
+    "early_share": 0.0,
+    "searches": 1.00,
+    "mean_latency_ms": 0.08,
+    "gate_on_preview": {
+      "score": 40.4,
+      "accuracy": 0.994,
+      "wrong_commits": 21,
+      "early_share": 0.035,
+      "searches": 1.12,
+      "mean_latency_ms": 0.12
+    },
+    "used_for_tuning": true,
+    "kind": "measured",
+    "source": "RESULTS.md"
+  },
+  "latencies": {
+    "dev": {
+      "mean_ms_per_word": 0.05,
+      "p95_ms_per_word": 0.03,
+      "searches": 1.00,
+      "kind": "measured",
+      "source": "RESULTS.md"
+    },
+    "unseen": {
+      "mean_ms_per_word": 0.06,
+      "p95_ms_per_word": 0.04,
+      "searches": 1.00,
+      "before_score": 35.5,
+      "before_accuracy": 0.900,
+      "before_searches": 1.25,
+      "kind": "measured",
+      "source": "RESULTS.md"
+    },
+    "holdout": {
+      "mean_ms_per_word": 0.42,
+      "p95_ms_per_word": 2.75,
+      "searches": 1.19,
+      "kind": "measured",
+      "source": "RESULTS.md"
+    }
+  }
+}
