@@ -1,4 +1,5 @@
 """Robustness, crash-proofing, determinism, fallback, and latency test suite."""
+import ast
 import logging
 from pathlib import Path
 import sys
@@ -107,6 +108,19 @@ def test_category_fallback_never_none() -> None:
     assert pid is not None, "finish() returned None despite valid category filter"
 
 
+def test_no_runtime_import_of_roadmap() -> None:
+    runtime_files = ("agent.py", "parsing.py", "commit_policy.py", "lexicon.py", "evaluate.py")
+    for fname in runtime_files:
+        tree = ast.parse((ROOT / fname).read_text(encoding="utf-8"), filename=fname)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert alias.name != "improvements_roadmap", f"{fname} imports improvements_roadmap"
+            elif isinstance(node, ast.ImportFrom):
+                assert node.module != "improvements_roadmap", f"{fname} imports from improvements_roadmap"
+    assert "improvements_roadmap" not in sys.modules
+
+
 def main() -> int:
     tests = [
         test_observe_never_raises,
@@ -114,6 +128,7 @@ def main() -> int:
         test_1000_word_request_and_latency,
         test_no_state_leak_and_determinism,
         test_category_fallback_never_none,
+        test_no_runtime_import_of_roadmap,
     ]
     for fn in tests:
         fn()
