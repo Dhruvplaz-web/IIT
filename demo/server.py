@@ -9,7 +9,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import sys
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -32,7 +33,105 @@ CONFIG = {
     ),
 }
 
-CATALOGUE_SIZE = len(Tools().search("", {}, k=5000))
+CATALOGUE_FIELDS = (
+    "product_id",
+    "title",
+    "brand",
+    "category",
+    "colour",
+    "size",
+    "price",
+    "description",
+)
+CATALOGUE_ITEMS: List[dict] = sorted(
+    [
+        {k: p.get(k, "") for k in CATALOGUE_FIELDS}
+        for p in Tools().search("", {}, k=5000)
+    ],
+    key=lambda item: str(item.get("product_id", "")),
+)
+CATALOGUE_SIZE = len(CATALOGUE_ITEMS)
+CATALOGUE_FACETS: Dict[str, object] = {
+    "categories": sorted({str(p["category"]) for p in CATALOGUE_ITEMS if str(p["category"]).strip()}),
+    "brands": sorted({str(p["brand"]) for p in CATALOGUE_ITEMS if str(p["brand"]).strip()}),
+    "colours": sorted({str(p["colour"]) for p in CATALOGUE_ITEMS if str(p["colour"]).strip()}),
+    "sizes": sorted({str(p["size"]) for p in CATALOGUE_ITEMS if str(p["size"]).strip()}),
+    "price_min": min((int(p["price"]) for p in CATALOGUE_ITEMS), default=0),
+    "price_max": max((int(p["price"]) for p in CATALOGUE_ITEMS), default=0),
+}
+
+
+def query_catalogue(query_str: str) -> Tuple[int, dict]:
+    """Filter and paginate preloaded CATALOGUE_ITEMS from URL query parameters."""
+    params = parse_qs(query_str, keep_blank_values=False)
+
+    def _first(key: str) -> str:
+        vals = params.get(key)
+        return vals[0].strip() if vals else ""
+
+    page = 1
+    per_page = 24
+    max_price: Optional[int] = None
+
+    raw_page = _first("page")
+    if raw_page != "":
+        try:
+            page = int(raw_page)
+        except ValueError:
+            return 400, {"error": "invalid page"}
+        if page < 1:
+            return 400, {"error": "invalid page"}
+
+    raw_per_page = _first("per_page")
+    if raw_per_page != "":
+        try:
+            per_page = int(raw_per_page)
+        except ValueError:
+            return 400, {"error": "invalid per_page"}
+        if per_page < 1:
+            return 400, {"error": "invalid per_page"}
+        per_page = min(per_page, 48)
+
+    raw_max_price = _first("max_price")
+    if raw_max_price != "":
+        try:
+            max_price = int(raw_max_price)
+        except ValueError:
+            return 400, {"error": "invalid max_price"}
+        if max_price < 0:
+            return 400, {"error": "invalid max_price"}
+
+    q_sub = _first("q").lower()
+    want_cat = _first("category").lower()
+    want_brand = _first("brand").lower()
+    want_colour = _first("colour").lower()
+    want_size = _first("size").lower()
+
+    filtered: List[dict] = []
+    for item in CATALOGUE_ITEMS:
+        if q_sub and q_sub not in str(item.get("title", "")).lower():
+            continue
+        if want_cat and str(item.get("category", "")).lower() != want_cat:
+            continue
+        if want_brand and str(item.get("brand", "")).lower() != want_brand:
+            continue
+        if want_colour and str(item.get("colour", "")).lower() != want_colour:
+            continue
+        if want_size and str(item.get("size", "")).lower() != want_size:
+            continue
+        if max_price is not None and int(item.get("price", 0)) > max_price:
+            continue
+        filtered.append(item)
+
+    start = (page - 1) * per_page
+    page_items = filtered[start : start + per_page]
+    return 200, {
+        "total": len(filtered),
+        "page": page,
+        "per_page": per_page,
+        "items": page_items,
+        "facets": CATALOGUE_FACETS,
+    }
 
 
 def _load_static_facts() -> dict:
@@ -219,7 +318,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        path = self.path.split("?", 1)[0]
+        parsed = urlparse(self.path)
+        path = parsed.path
         if path in ("/", "/index.html"):
             html = CONFIG["html_path"].read_bytes()
             self.send_response(200)
@@ -244,6 +344,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/metrics":
             self._send_json(200, compute_metrics())
+            return
+        if path == "/api/catalogue":
+            code, payload = query_catalogue(parsed.query)
+            self._send_json(code, payload)
             return
         self._send_json(404, {"error": "not found"})
 

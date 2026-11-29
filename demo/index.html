@@ -380,6 +380,94 @@
   }
   .stat-val { font-size: 24px; font-weight: 800; color: var(--accent); margin: 4px 0; font-variant-numeric: tabular-nums; }
   .svg-wrap { width: 100%; overflow-x: auto; margin-top: 10px; }
+  .cat-filters {
+    display: grid;
+    grid-template-columns: 1.5fr repeat(4, minmax(110px, 1fr)) 110px auto;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+  }
+  @media (max-width: 960px) {
+    .cat-filters { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  }
+  .cat-filters input, .cat-filters select { width: 100%; min-width: 0; }
+  .cat-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .cat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .cat-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    background: var(--surface);
+    min-width: 0;
+  }
+  .cat-title { font-size: 14px; font-weight: 700; margin: 0; }
+  .cat-price { font-size: 15px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .cat-desc { font-size: 12px; color: var(--text-muted); margin: 0; }
+  .swatch-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .swatch-dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 1px solid #A1A1AA;
+    flex: 0 0 11px;
+  }
+  .ans-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .ans-slot-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .ans-slot-chip {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+  }
+  .try-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .try-badge.yes { background: var(--ok-bg); color: var(--ok); }
+  .try-badge.no { background: var(--warn-bg); color: var(--warn); }
 </style>
 </head>
 <body>
@@ -394,6 +482,7 @@
 
   <nav class="portal-nav" aria-label="Portal views">
     <a class="nav-tab active" href="#live" data-route="live">Live agent</a>
+    <a class="nav-tab" href="#catalogue" data-route="catalogue">Catalogue</a>
     <a class="nav-tab" href="#benchmarks" data-route="benchmarks">Benchmarks</a>
     <a class="nav-tab" href="#robustness" data-route="robustness">Robustness</a>
     <a class="nav-tab" href="#how" data-route="how">How it works</a>
@@ -411,7 +500,13 @@
         </div>
         <div class="input-row">
           <input id="queryInput" type="text" placeholder="Type a shopping request word by word..." aria-label="Shopping request">
+          <select id="speedSelect" aria-label="Streaming speed">
+            <option value="480">0.5x</option>
+            <option value="240" selected>1x</option>
+            <option value="120">2x</option>
+          </select>
           <button id="micBtn" type="button" title="Voice input via browser SpeechRecognition">Mic</button>
+          <button id="replayBtn" type="button" title="Replay the last request with animation">Replay</button>
           <button id="streamBtn" class="primary" type="button">Stream Words</button>
         </div>
         <div id="tokenStream" class="token-stream" aria-live="polite"></div>
@@ -472,6 +567,36 @@
             <div>Stream a request to inspect baseline product.</div>
           </div>
         </div>
+      </section>
+    </section>
+
+    <section id="view-catalogue" class="view-panel" hidden>
+      <section class="card">
+        <div class="compare-head">
+          <div>
+            <h2>Product Catalogue Explorer</h2>
+            <p class="subtitle">Served from the running catalogue via <code>GET /api/catalogue</code>. Click <strong>Try as request</strong> on any item to stream it through the agent.</p>
+          </div>
+          <span id="catTotal" class="status-pill">— products</span>
+        </div>
+        <div class="cat-filters" aria-label="Catalogue filters">
+          <input id="catQuery" type="text" placeholder="Search product title..." aria-label="Search product title">
+          <select id="catCategory" aria-label="Category filter"><option value="">All categories</option></select>
+          <select id="catBrand" aria-label="Brand filter"><option value="">All brands</option></select>
+          <select id="catColour" aria-label="Colour filter"><option value="">All colours</option></select>
+          <select id="catSize" aria-label="Size filter"><option value="">All sizes</option></select>
+          <input id="catMaxPrice" type="number" min="0" step="100" placeholder="Max ₹" aria-label="Max price">
+          <button id="catClearBtn" type="button">Reset</button>
+        </div>
+        <div class="cat-toolbar">
+          <div id="catError" class="prod-meta" style="color:var(--warn);"></div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <button id="catPrevBtn" type="button">Prev</button>
+            <span id="catPageInfo" style="font-variant-numeric:tabular-nums;">Page 1</span>
+            <button id="catNextBtn" type="button">Next</button>
+          </div>
+        </div>
+        <div id="catGrid" class="cat-grid">Loading catalogue...</div>
       </section>
     </section>
 
@@ -595,8 +720,27 @@ const PRESETS = {
 };
 
 const SLOT_KEYS = ["category", "colour", "size", "brand", "max_price"];
-const ROUTES = ["live", "benchmarks", "robustness", "how", "cost"];
+const ROUTES = ["live", "catalogue", "benchmarks", "robustness", "how", "cost"];
 const TAG_ORDER = ["correction", "late_constraint", "typo", "negation", "code_mixed", "plain"];
+const COLOUR_SWATCHES = {
+  beige: "#D6C7A9",
+  black: "#18181B",
+  blue: "#2563EB",
+  brown: "#7C4A2D",
+  gold: "#CA8A04",
+  green: "#16A34A",
+  grey: "#71717A",
+  maroon: "#7F1D1D",
+  navy: "#1E3A8A",
+  olive: "#4D7C0F",
+  pink: "#EC4899",
+  red: "#DC2626",
+  silver: "#CBD5E1",
+  tan: "#C2956E",
+  white: "#FFFFFF",
+  yellow: "#EAB308"
+};
+const DEFAULT_SWATCH = "#9CA3AF";
 const GATE_FIELDS = [
   {
     key: "number_open",
@@ -648,6 +792,21 @@ const agentResult = document.getElementById("agentResult");
 const baseProd = document.getElementById("baseProd");
 const healthBadge = document.getElementById("healthBadge");
 const micBtn = document.getElementById("micBtn");
+const speedSelect = document.getElementById("speedSelect");
+const replayBtn = document.getElementById("replayBtn");
+const catQuery = document.getElementById("catQuery");
+const catCategory = document.getElementById("catCategory");
+const catBrand = document.getElementById("catBrand");
+const catColour = document.getElementById("catColour");
+const catSize = document.getElementById("catSize");
+const catMaxPrice = document.getElementById("catMaxPrice");
+const catClearBtn = document.getElementById("catClearBtn");
+const catTotal = document.getElementById("catTotal");
+const catError = document.getElementById("catError");
+const catPrevBtn = document.getElementById("catPrevBtn");
+const catNextBtn = document.getElementById("catNextBtn");
+const catPageInfo = document.getElementById("catPageInfo");
+const catGrid = document.getElementById("catGrid");
 const benchmarksContent = document.getElementById("benchmarksContent");
 const benchmarksNote = document.getElementById("benchmarksNote");
 const robustnessSet = document.getElementById("robustnessSet");
@@ -659,6 +818,15 @@ let animTimer = null;
 let simSeq = 0;
 let catalogueSize = null;
 let metricsCache = null;
+let lastRunText = "";
+let pickedProduct = null;
+let pickedRequestText = "";
+let catPage = 1;
+let catTotalCount = 0;
+const catPerPage = 24;
+let catFacetsLoaded = false;
+let catAbortCtrl = null;
+let catItemsById = {};
 const chipTimers = {};
 
 function escapeHtml(val) {
@@ -688,7 +856,9 @@ function applyRoute() {
     tab.classList.toggle("active", isCurrent);
     tab.setAttribute("aria-current", isCurrent ? "page" : "false");
   });
-  if (route === "benchmarks" || route === "robustness" || route === "cost") {
+  if (route === "catalogue") {
+    loadCatalogue();
+  } else if (route === "benchmarks" || route === "robustness" || route === "cost") {
     ensureMetricsLoaded();
   }
 }
@@ -740,22 +910,64 @@ function flashChip(k, cls) {
   }, 800);
 }
 
-function renderProductBox(el, heading, pid, prod, extraLine) {
+function colourSwatchHtml(colourName) {
+  const clean = String(colourName || "").trim();
+  const hex = COLOUR_SWATCHES[clean.toLowerCase()] || DEFAULT_SWATCH;
+  return `<span class="swatch-inline"><span class="swatch-dot" style="background:${hex};"></span>${escapeHtml(clean || "N/A")}</span>`;
+}
+
+function productMatchesPicked(picked, actual) {
+  if (!picked || !actual) return false;
+  const fields = ["category", "colour", "size", "brand"];
+  return fields.every(f => String(picked[f] || "").trim().toLowerCase() === String(actual[f] || "").trim().toLowerCase());
+}
+
+function renderProductBox(el, heading, pid, prod, extraLine, finalSlots, tryPicked) {
   if (!prod) {
+    const emptyMsg = heading.indexOf("Baseline") >= 0
+      ? "Baseline failed to find an exact product match."
+      : `ID: ${escapeHtml(pid || "None")}`;
+    let matchHtml = "";
+    if (tryPicked) {
+      matchHtml = `<div class="try-badge no">Matches the picked product's category, colour, size and brand: no (None)</div>`;
+    }
     el.innerHTML = `
       <h3>${escapeHtml(heading)}</h3>
-      <div><strong>ID:</strong> ${escapeHtml(pid || "None")}</div>
+      <div>${emptyMsg}</div>
       <div class="prod-meta">${escapeHtml(extraLine)}</div>
+      ${matchHtml}
     `;
     return;
   }
+  const slotChipsHtml = finalSlots
+    ? `<div class="ans-slot-chips">${SLOT_KEYS.map(k => {
+        const info = finalSlots[k] || { value: null, confidence: 0 };
+        const valText = info.value !== null && info.value !== undefined ? String(info.value) : "—";
+        const pct = Math.round((info.confidence || 0) * 100);
+        return `<span class="ans-slot-chip">${escapeHtml(k)}: <strong>${escapeHtml(valText)}</strong> (${pct}%)</span>`;
+      }).join("")}</div>`
+    : "";
+  let matchHtml = "";
+  if (tryPicked) {
+    const ok = productMatchesPicked(tryPicked, prod);
+    matchHtml = `<div class="try-badge ${ok ? "yes" : "no"}">Matches the picked product's category, colour, size and brand: ${ok ? "yes" : "no"} (${escapeHtml(prod.product_id)})</div>`;
+  }
   el.innerHTML = `
     <h3>${escapeHtml(heading)}</h3>
-    <div><strong>${escapeHtml(prod.product_id)}</strong> — ${escapeHtml(prod.title)}</div>
-    <div class="prod-meta">
-      ${escapeHtml(prod.category)} · ${escapeHtml(prod.colour)} · size ${escapeHtml(prod.size || "N/A")} · ${escapeHtml(prod.brand)} · ₹${escapeHtml(prod.price)}
+    <div class="ans-head">
+      <div><strong>${escapeHtml(prod.title)}</strong> <span class="prod-meta">(${escapeHtml(prod.product_id)})</span></div>
+      <div class="cat-price">₹${escapeHtml(prod.price)}</div>
     </div>
-    <div class="prod-meta">${escapeHtml(extraLine)}</div>
+    <div class="prod-meta" style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+      <span>${escapeHtml(prod.brand)}</span> ·
+      <span>${escapeHtml(prod.category)}</span> ·
+      <span>size ${escapeHtml(prod.size || "Free / N/A")}</span> ·
+      ${colourSwatchHtml(prod.colour)}
+    </div>
+    ${prod.description ? `<p class="cat-desc" style="margin-top:6px;">${escapeHtml(prod.description)}</p>` : ""}
+    ${slotChipsHtml}
+    ${matchHtml}
+    <div class="prod-meta" style="margin-top:6px;">${escapeHtml(extraLine)}</div>
   `;
 }
 
@@ -871,6 +1083,8 @@ async function runSimulation(animate) {
     resetWaitingState();
     return;
   }
+  lastRunText = text;
+  const activePicked = (pickedProduct && pickedRequestText === text) ? pickedProduct : null;
   let data;
   try {
     const resp = await fetch("/api/simulate", {
@@ -905,19 +1119,24 @@ async function runSimulation(animate) {
     compareBadge.className = `status-pill ${cmp === "match" ? "match" : "differs"}`;
     compareBadge.textContent = cmp;
 
+    const finalStepSlots = (data.steps && data.steps.length) ? data.steps[data.steps.length - 1].slots : null;
     renderProductBox(
       agentResult,
       "Our Agent (Streaming)",
       data.final_pid,
       data.final_product,
-      `Observed ${data.total_words} words · ${data.searches} search(es)`
+      `Observed ${data.total_words} words · ${data.searches} search(es)`,
+      finalStepSlots,
+      activePicked
     );
     renderProductBox(
       baseProd,
       "BaselineAgent (Full Request)",
       data.baseline.final_pid,
       data.baseline.final_product,
-      `Waited ${data.baseline.waited_words} words · ${data.baseline.searches} search(es)`
+      `Waited ${data.baseline.waited_words} words · ${data.baseline.searches} search(es)`,
+      null,
+      null
     );
   };
 
@@ -959,7 +1178,7 @@ async function runSimulation(animate) {
       animTimer = null;
       showFinal();
     }
-  }, 240);
+  }, Number(speedSelect.value) || 240);
 }
 
 function renderBenchmarks(metrics) {
@@ -1190,15 +1409,160 @@ robustnessSet.addEventListener("change", () => {
   if (metricsCache) renderRobustness(metricsCache);
 });
 
+function populateFacetSelect(selectEl, defaultLabel, values) {
+  const prev = selectEl.value;
+  selectEl.innerHTML = `<option value="">${escapeHtml(defaultLabel)}</option>` +
+    values.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+  if (prev && values.indexOf(prev) >= 0) {
+    selectEl.value = prev;
+  }
+}
+
+async function loadCatalogue() {
+  if (catAbortCtrl) {
+    catAbortCtrl.abort();
+  }
+  catAbortCtrl = new AbortController();
+  catError.textContent = "";
+
+  const params = new URLSearchParams();
+  params.set("page", String(catPage));
+  params.set("per_page", String(catPerPage));
+  if (catQuery.value.trim()) params.set("q", catQuery.value.trim());
+  if (catCategory.value) params.set("category", catCategory.value);
+  if (catBrand.value) params.set("brand", catBrand.value);
+  if (catColour.value) params.set("colour", catColour.value);
+  if (catSize.value) params.set("size", catSize.value);
+  if (catMaxPrice.value.trim()) params.set("max_price", catMaxPrice.value.trim());
+
+  let data;
+  try {
+    const resp = await fetch(`/api/catalogue?${params.toString()}`, { signal: catAbortCtrl.signal });
+    const payload = await resp.json();
+    if (!resp.ok) {
+      throw new Error(payload.error || `HTTP ${resp.status}`);
+    }
+    data = payload;
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    catError.textContent = `Could not load catalogue (${err.message || err}).`;
+    return;
+  }
+
+  if (!catFacetsLoaded && data.facets) {
+    populateFacetSelect(catCategory, "All categories", data.facets.categories || []);
+    populateFacetSelect(catBrand, "All brands", data.facets.brands || []);
+    populateFacetSelect(catColour, "All colours", data.facets.colours || []);
+    populateFacetSelect(catSize, "All sizes", data.facets.sizes || []);
+    catFacetsLoaded = true;
+  }
+
+  catTotalCount = Number(data.total || 0);
+  const totalPages = Math.max(1, Math.ceil(catTotalCount / (data.per_page || catPerPage)));
+  catTotal.textContent = `${catTotalCount} products`;
+  catPageInfo.textContent = `Page ${data.page} of ${totalPages}`;
+  catPrevBtn.disabled = data.page <= 1;
+  catNextBtn.disabled = data.page >= totalPages;
+
+  catItemsById = {};
+  const items = data.items || [];
+  if (!items.length) {
+    catGrid.innerHTML = `<div class="prod-meta">No products match the current filters.</div>`;
+    return;
+  }
+  items.forEach(p => { catItemsById[p.product_id] = p; });
+  catGrid.innerHTML = items.map(p => `
+    <article class="cat-card">
+      <div>
+        <div class="ans-head">
+          <h3 class="cat-title">${escapeHtml(p.title)}</h3>
+          <span class="cat-price">₹${escapeHtml(p.price)}</span>
+        </div>
+        <div class="prod-meta">${escapeHtml(p.brand)} · ${escapeHtml(p.category)} · size ${escapeHtml(p.size || "Free / N/A")}</div>
+        <div class="prod-meta" style="margin-top:4px;">${colourSwatchHtml(p.colour)}</div>
+        <p class="cat-desc" style="margin-top:6px;">${escapeHtml(p.description || "")}</p>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span class="prod-meta">${escapeHtml(p.product_id)}</span>
+        <button type="button" class="try-req-btn" data-try-pid="${escapeHtml(p.product_id)}">Try as request</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+catGrid.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("[data-try-pid]");
+  if (!btn) return;
+  const p = catItemsById[btn.dataset.tryPid];
+  if (!p) return;
+  const roundedPrice = Math.ceil(Number(p.price) / 500) * 500;
+  const reqText = `I need a ${p.colour} ${p.brand} ${p.category} size ${p.size} under ${roundedPrice}`;
+  pickedProduct = p;
+  pickedRequestText = reqText;
+  queryInput.value = reqText;
+  if (window.location.hash !== "#live") {
+    window.location.hash = "#live";
+  } else {
+    applyRoute();
+  }
+  runSimulation(true);
+});
+
+[catCategory, catBrand, catColour, catSize].forEach(sel => {
+  sel.addEventListener("change", () => { catPage = 1; loadCatalogue(); });
+});
+[catQuery, catMaxPrice].forEach(inp => {
+  inp.addEventListener("input", () => { catPage = 1; loadCatalogue(); });
+});
+catClearBtn.addEventListener("click", () => {
+  catQuery.value = "";
+  catCategory.value = "";
+  catBrand.value = "";
+  catColour.value = "";
+  catSize.value = "";
+  catMaxPrice.value = "";
+  catPage = 1;
+  loadCatalogue();
+});
+catPrevBtn.addEventListener("click", () => {
+  if (catPage > 1) { catPage -= 1; loadCatalogue(); }
+});
+catNextBtn.addEventListener("click", () => {
+  const totalPages = Math.max(1, Math.ceil(catTotalCount / catPerPage));
+  if (catPage < totalPages) { catPage += 1; loadCatalogue(); }
+});
+
 document.querySelectorAll("[data-preset]").forEach(btn => {
   btn.addEventListener("click", () => {
+    pickedProduct = null;
+    pickedRequestText = "";
     queryInput.value = PRESETS[btn.dataset.preset];
     runSimulation(true);
   });
 });
 
-document.getElementById("streamBtn").addEventListener("click", () => runSimulation(true));
-queryInput.addEventListener("input", () => runSimulation(false));
+document.getElementById("streamBtn").addEventListener("click", () => {
+  if (queryInput.value.trim() !== pickedRequestText) {
+    pickedProduct = null;
+    pickedRequestText = "";
+  }
+  runSimulation(true);
+});
+replayBtn.addEventListener("click", () => {
+  const target = queryInput.value.trim() || lastRunText;
+  if (!target) return;
+  queryInput.value = target;
+  if (target !== pickedRequestText) {
+    pickedProduct = null;
+    pickedRequestText = "";
+  }
+  runSimulation(true);
+});
+queryInput.addEventListener("input", () => {
+  pickedProduct = null;
+  pickedRequestText = "";
+  runSimulation(false);
+});
 
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (!SpeechRec) {
