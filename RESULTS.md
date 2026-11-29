@@ -14,6 +14,17 @@
 | `unseen-after` (`v1.0`, Phase 2) | `unseen.jsonl` (220) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.06 ms/word (p95 0.04 ms) |
 | `v1.0-robust` (`dev.jsonl`, Phase 3) | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.05 ms/word (p95 0.03 ms) |
 
+## Per-Tag Breakdown on `data/unseen.jsonl` (220 requests)
+
+| Tag (n) | `unseen-before` Acc / Score | `unseen-after` (`v1.0-safe`) Acc / Wrong / Early / Score |
+|---|---:|---:|
+| `code_mixed` (27) | 0.963 / 38.4 | 1.000 / 0 / 0.0% / 40.0 |
+| `correction` (56) | 0.893 / 35.5 | 1.000 / 0 / 0.0% / 40.0 |
+| `late_constraint` (36) | 0.889 / 35.5 | 1.000 / 0 / 0.0% / 40.0 |
+| `negation` (32) | 0.781 / 28.8 | 1.000 / 0 / 0.0% / 40.0 |
+| `plain` (69) | 0.942 / 37.4 | 1.000 / 0 / 0.0% / 40.0 |
+| **Overall (220)** | **0.900 / 35.5** | **1.000 / 0 / 0.0% / 40.0** |
+
 ## Per-Tag Breakdown on `dev.jsonl` (300 requests)
 
 | Tag (n) | Baseline Acc / Score | `v0.1-safe` Acc / Score | `v0.2-p2` (gate on) Acc / Wrong / Early / Score | `v0.2-safe` (final) Acc / Wrong / Early / Score |
