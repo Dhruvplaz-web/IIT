@@ -1,0 +1,87 @@
+=== CATALOGUE PROFILE ===
+Total rows: 1074
+Price range: 350 - 8899 INR (median 1699)
+Categories (16): backpacks (49), caps (42), dresses (80), headphones (38), hoodies (80), jackets (84), jeans (75), kurtas (80), running shoes (79), sandals (75), shirts (80), sneakers (79), t-shirts (78), track pants (89), wallets (29), watches (37)
+Colours (16): beige (53), black (235), blue (74), brown (37), gold (8), green (53), grey (119), maroon (57), navy (189), olive (59), pink (25), red (57), silver (5), tan (9), white (67), yellow (27)
+Brands (18): Audora (15), Carrafel (22), Horavo (12), Kesar Loom (33), Kudova (71), Ledgerly (10), Loomsy (128), Mehrin (54), Northweft (93), Pacevo (132), Packwise (12), Sonquil (12), Strydo (106), Tanaro (92), Tikkra (12), Urbanyx (174), Wavlo (24), Zentrail (72)
+Sizes (17): 10 (37), 11 (19), 28 (9), 30 (18), 32 (18), 34 (18), 36 (12), 6 (17), 7 (48), 8 (55), 9 (57), L (127), M (140), S (120), XL (85), XS (66), XXL (33)
+
+=== DEV SET PROFILE ===
+Total requests: 300
+Word count per request: min=6, max=24, avg=13.29
+Tag counts: code_mixed=25, correction=55, late_constraint=50, plain=177
+
+Top correction markers (in tag='correction'):
+  'no': 19
+  '<no-known-marker>': 13
+  'sorry': 9
+  'change that to': 9
+  'actually': 6
+  'i mean': 4
+  'oops': 3
+  'rather': 3
+  'nahi': 2
+  'matlab': 2
+Top correction context phrases:
+    1  m, oops, xs tanaro kurta
+    1  black oops, grey size m
+    1  uk, sorry, size 7 uk
+    1  xl, i mean size xl, from
+    1  black sorry, navy cap under
+    1  no, change that to large
+    1  no, change that to extra large
+    1  red, oops, navy bag pack
+    1  s, actually, make it maroon
+    1  8, i mean size 7 for
+    1  zentrail, sorry, from urbanyx
+    1  grey, no no, in black
+    1  actually, make it kudova
+    1  navy, nahi, in olive green,
+    1  or rather tanaro black pair
+    1  l, actually, make it in
+    1  eight actually six slides from
+    1  no, change that to xl nothing too
+    1  size nahi, small, 1700 se
+    1  golden no no, in blue
+    1  sorry, i meant uk
+    1  large i mean extra large for
+    1  7 no no, uk 6,
+    1  no, change that to extra small
+    1  l, actually size s by
+
+Top late-constraint markers (in tag='late_constraint'):
+  'oh, and': 12
+  '<no-known-marker>': 12
+  'and make sure': 9
+  'and in': 6
+  'also': 4
+  'oh and': 3
+  'one more thing': 2
+  'and from': 1
+  'and like': 1
+Top late-constraint context phrases:
+    5  and make sure it
+    2  thousand, oh and it has to
+    1  500, also, in blue for
+    1  large, oh, and in blue
+    1  uk, and in blue
+    1  and from strydo please
+    1  kudova oh, and in navy blue
+    1  brand, one more thing, large for office
+    1  1k and like xl for office
+    1  black, oh, and less than 4k
+    1  black and make sure it
+    1  thousand and make sure it
+    1  northweft, oh, and s size for
+    1  large, and in maroon for office
+    1  also, m size
+    1  cap also, within 500 for
+    1  oh and it has to
+    1  rupees, and make sure it
+    1  oh, and size 9 uk
+    1  oh, and from pacevo for my
+    1  one more thing, size 8 uk
+    1  small oh, and in white if
+    1  10 oh, and in blue
+    1  7000, and in navy
+    1  loomsy and in red thanks
