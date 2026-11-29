@@ -20,6 +20,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Evaluate agent on unseen wording set.")
     ap.add_argument("--agent", default="agent.py")
     ap.add_argument("--data", default=str(CONFIG["data_path"]))
+    ap.add_argument("--log", help="write one JSON line per request here")
     args = ap.parse_args()
 
     with open(args.data, encoding="utf-8") as fh:
@@ -60,6 +61,14 @@ def main() -> int:
             orig = req_map[r["id"]]
             print(f"  [{r['id']}] tags={r['tags']} | {orig['text']}")
             print(f"    reported={r['filters_reported']} | gold={r['filters_gold']}")
+
+    if args.log:
+        log_path = Path(args.log)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("w", encoding="utf-8") as fh:
+            for r in results:
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+        print(f"\nper-request results: {args.log}")
 
     return 0
 
