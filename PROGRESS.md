@@ -37,3 +37,4 @@
 | Outputs | `results/dev_log.jsonl`, `results/sweep.csv` | [x] | generated (track in Phase 1) |
 | Outputs | `results/unseen_log.jsonl` | [ ] | TODO Phase 2 |
 | Git/CI | GitHub push (`PUSH_LOG.md`), `Makefile` (`train`, `all`, etc.), fresh clone | [ ] | TODO Phases 1, 3, 9, 10 |
+- **Phase 1 (GitHub Push & Hygiene):** `.gitignore` hardened, secrets & size scan passed (0 real secrets, 0 files > 50MB), local git author configured (`IIT Team`), `origin` set to `https://github.com/Dhruvplaz-web/IIT.git`, `git fetch origin` succeeded; `git push` blocked in sandbox (`gh auth` / `sh.exe` `0xC0000022`) and logged in `PUSH_LOG.md`.
