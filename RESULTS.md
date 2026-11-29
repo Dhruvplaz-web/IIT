@@ -62,3 +62,16 @@
 | 2 | Gate ON (`QUIET_DELAY=3`) | 40.58 | 0 | 1.02 | 41.12 | 0 | 1.13 |
 | 3 | Gate ON (`QUIET_DELAY=3`) | 40.58 | 0 | 1.02 | 41.12 | 0 | 1.13 |
 | 5 | Gate ON (`QUIET_DELAY=3`) | 40.58 | 0 | 1.02 | 41.12 | 0 | 1.13 |
+
+## Held-Out Generalisation Check (`data/holdout.jsonl`, 100 requests, Untuned)
+*(Generated independently by `tools/build_holdout.py`, `seed=777`, after freezing core code; zero tuning or code changes applied.)*
+
+- **Overall:** Accuracy **`0.940`** (`94/100`, drop of `-0.060` vs `dev` `1.000`), SCORE **`37.2`** (`-2.8` vs `dev` `40.0`), Wrong Commits **`0`**, Searches/Req **`1.19`** (`0.19` wasted), Latency **`0.42 ms/word`** (`p95 2.75 ms`).
+- **By Tag:** `code_mixed` (24): `1.000 / 40.0`; `late_constraint` (12): `1.000 / 40.0`; `plain` (27): `1.000 / 40.0`; `negation` (16): `0.938 / 35.8`; `correction` (11): `0.909 / 35.5`; `typo` (10): `0.600 / 24.0`.
+- **All 6 Failing Requests & Causes:**
+  1. `holdout-0012` (`typo`): `"wihte"` -> missed `white` (`SequenceMatcher` ratio `0.80 < 0.84` threshold).
+  2. `holdout-0021` (`typo`): `"beiie"` -> missed `beige` (`0.80 < 0.84`) AND `"extra-large"` -> missed `XL` (hyphenated `"extra-large"` absent from `SIZE_SYNONYMS`).
+  3. `holdout-0033` (`correction`): `"extra-large"` -> missed `XL` (same generic hyphenated-size bug).
+  4. `holdout-0074` (`typo`): `"blak"` -> missed `black` (`len=4 < fuzzy_min_len=5`).
+  5. `holdout-0077` (`negation`): `"skip black"` -> picked `black` (`"skip"` absent from `NEGATION_MARKERS`).
+  6. `holdout-0090` (`typo`): `"Loomys"` -> missed `Loomsy` (`SequenceMatcher` ratio `0.833 < 0.84`).
