@@ -1,5 +1,10 @@
 # Evaluation Results
 
+## Scoring Formula (`evaluate.py`)
+Per request: `score_req = (0.4 + 0.6 * (early_words / total_words) if final == target else 0) - 1.0 * wrong_commits - 0.02 * min(max(0, searches - 1), 10)`, averaged across requests and multiplied by `100` (max `40.0` without early commits; `16.3%` mean oracle earliness on `dev.jsonl` represents `0.6 * 0.163 * 100 = 9.78` theoretical early-commit points).
+
+> **Dataset Provenance Note:** `dev.jsonl` (300), `data/synth.jsonl` (1,800), and `data/unseen.jsonl` (220) were all used during development, parser generalisation, and parameter sweeps. Only `data/holdout.jsonl` (100 requests below) was generated and evaluated after freezing all code, with zero tuning on it.
+
 ## Summary by Version
 
 | Version | Dataset | Score | Accuracy | Wrong Commits | Earliness | Searches/Req | Mean Latency |

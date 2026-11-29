@@ -43,3 +43,8 @@
 - **Decision:** Kept `train_risk.py` and `risk_model.json`, set `commit_policy.CONFIG["USE_RISK_MODEL"] = False`, and kept `ENABLE_EARLY_COMMIT = False` after the updated 3-split `tools/sweep.py`.
 - **Why:** 5-fold grouped CV achieved `AUC = 0.9188, Brier = 0.0951` (25 epochs; initial 35-epoch run achieved `AUC = 0.9240, Brier = 0.0925`). When used as a commit veto on `QUIET_DELAY=2..5`, strict thresholds (`<= 0.20`) reduced wrong commits to `0` on `synth`, `dev`, and `unseen`, but lowered scores (`39.65–39.99` vs `40.00`) due to wasted early searches before the veto, failing the `>= +0.3` score-gain acceptance criterion. The 72-config sweep across `tune`, `val`, and `unseen` again found `0` zero-wrong early-commit configs, confirming `v1.0-safe`.
 - **Numbers:** CV AUC `0.9188`, Brier `0.0951`; `results/sweep.csv` 72 rows (`0` zero-wrong across all 3 splits).
+
+## 2026-11-29 — Task 4: Untuned Held-Out Generalisation Check
+- **Decision:** Kept all core code frozen (`agent.py`, `parsing.py`, `lexicon.py`, `commit_policy.py`) after evaluating the new 100-item `data/holdout.jsonl` (`seed=777`).
+- **Why:** `data/holdout.jsonl` scored `0.940` accuracy (`37.2` score, `0` wrong commits, `1.19` searches/req). The 6 misses exposed two real generic gaps (hyphenated `"extra-large"` absent from `SIZE_SYNONYMS`, and `"skip"` absent from `NEGATION_MARKERS`) plus 4 strict typo-threshold misses (`SequenceMatcher < 0.84` or `len < 5`). Core files were left untouched per the freeze constraint; fixing those two lexicon gaps is recommended only with user sign-off.
+- **Numbers:** `holdout.jsonl` (100): accuracy `0.940`, score `37.2`, wrong commits `0`, searches `1.19`, latency `0.42 ms/word` (`p95 2.75 ms`).

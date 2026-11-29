@@ -3,9 +3,9 @@
 ## `v1.0-safe` (2026-11-29)
 - Added 220-request unseen-wording benchmark (`tools/build_unseen.py`, `data/unseen.jsonl`, `tools/eval_unseen.py` with `--log results/unseen_log.jsonl`).
 - Generalized parser & lexicon (`build_lexicon.py`, `parsing.py`): `/-` price suffix stripping, hyphenated compound numbers (`twenty-five`), dual pre/post price cues, multiword waist numbers (`waist thirty four`), non-size follower distractor guards (`3 pairs`, `8 year old`), negation markers (`negation_ttl`), raising unseen accuracy from `0.900` (`35.5`) to `1.000` (`40.0`).
-- Added crash-proofing & category-only fallback (`agent.py`), plus `tests/test_robustness.py` (5/5 pass).
+- Added crash-proofing & category-only fallback (`agent.py`), plus `tests/test_robustness.py` (6/6 pass).
 - Added full `make train` / `make all` pipeline with pure-Python 5-fold CV logistic regression risk model (`train_risk.py` -> `risk_model.json`, `AUC=0.9188, Brier=0.0951`; `USE_RISK_MODEL=False` per acceptance criteria) and `TRAINING.md`.
-- Enforced tunable `MAX_WASTED_SEARCHES_PER_REQUEST` (`tools/budget_sweep.py`) and added `tools/loss_report.py`, `QA_PREP.md`, `SUBMISSION_CHECKLIST.md`, `improvements_roadmap.py`, and root `README.md`.
+- Enforced tunable `MAX_WASTED_SEARCHES_PER_REQUEST` (`tools/budget_sweep.py`) and added `tools/loss_report.py`, `QA_PREP.md`, `SUBMISSION_CHECKLIST.md`, `improvements_roadmap.py`, `tasks.py`, `tools/build_holdout.py` (`data/holdout.jsonl`: untuned `0.940` accuracy, `37.2` score, `0` wrong commits), and root `README.md`.
 
 ## `v0.2-safe` (2026-11-29)
 - Added 1,800-request synthetic stress suite (`synth.py`, `data/synth.jsonl`, `tools/stress.py`).

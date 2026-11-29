@@ -12,8 +12,11 @@ A zero-dependency, Python 3.9+ standard-library streaming shopping agent that re
 | `v0.2-safe` | `synth.jsonl` (1,800) | 39.8 | 0.994 | 0 | 0.0% | 1.00 | 0.08 / 0.81 ms/word |
 | `v0.2-safe` (`unseen-before`) | `unseen.jsonl` (220) | 35.5 | 0.900 | 0 | 0.0% | 1.25 | 0.10 / 0.84 ms/word |
 | **`v1.0-safe` (final)** | `dev.jsonl` (300) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.05 / 0.03 ms/word** |
-| **`v1.0-safe` (final)** | `synth.jsonl` (1,800) | **39.8** | **0.994** | **0** | 0.0% | **1.00** | **0.12 / 0.86 ms/word** |
-| **`v1.0-safe` (final)** | `unseen.jsonl` (220) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.07 / 0.04 ms/word** |
+| **`v1.0-safe` (final)** | `synth.jsonl` (1,800) | **39.8** | **0.994** | **0** | 0.0% | **1.00** | **0.07 / 0.79 ms/word** |
+| **`v1.0-safe` (final)** | `unseen.jsonl` (220) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.07 / 0.05 ms/word** |
+| **`v1.0-safe` (held-out)** | `holdout.jsonl` (100) | **37.2** | **0.940** | **0** | 0.0% | **1.19** | **0.42 / 2.75 ms/word** |
+
+> **Generalisation Note:** `dev.jsonl`, `data/synth.jsonl`, and `data/unseen.jsonl` were all used during iterative parser generalisation and parameter sweeps. `data/holdout.jsonl` (100 requests) was created after freezing all code and evaluated with zero tuning (`0.940` accuracy, `37.2` score, `0` wrong commits).
 
 ## Architecture
 
@@ -46,12 +49,12 @@ A zero-dependency, Python 3.9+ standard-library streaming shopping agent that re
 ## Quick Start
 ```bash
 cd ps1-anticipatory-commerce
-make all    # runs train + test + eval + stress + unseen
-make demo   # starts http://127.0.0.1:8080 interactive UI
+python tasks.py all    # or `make all`: runs train + test + eval + stress + unseen
+python tasks.py demo   # or `make demo`: starts http://127.0.0.1:8080 interactive UI
 ```
 
 ## Rules Compliance
-- **Python 3.9+ standard library only:** Zero third-party runtime dependencies or external CDNs.
+- **Python 3.9+ standard library only:** Zero third-party runtime dependencies or external CDNs. Verified at runtime on **Python 3.12.10**; actual Python 3.9 runtime execution is **UNVERIFIED** on this machine (checked statically via `ast`).
 - **Counted lookups:** Every runtime product lookup flows through `self.tools.search(...)`; `priors.json` stores integer subset counts only and can be disabled via `commit_policy.CONFIG["USE_PRIORS"] = False`.
 - **Zero runtime test-data reads:** `dev.jsonl`, `data/synth.jsonl`, and `data/unseen.jsonl` are never opened at runtime.
 - **Unmodified starter files:** `evaluate.py`, `search.py`, `catalogue.csv`, and `dev.jsonl` remain untouched.
