@@ -4,7 +4,15 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
-results/
-*.log
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/
+docs/*.pdf
+.env
+*.env
+*.key
+*.pem
+results/v0.1_log.jsonl
+results/v0.2_*.jsonl
+results/v1.0_base_log.jsonl

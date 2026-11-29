@@ -18,3 +18,22 @@
 - **Phase 7 v1.0 (Jury Q&A Prep):** Wrote `QA_PREP.md` with 26 jury questions citing real file/function names and measured numbers, marking production/cost extrapolations with `VERIFY`.
 - **Phase 8 v1.0 (Document Reconciliation):** Reconciled `NOTES.md`, `ABSTRACT.md` (checked <=500 words), `RESULTS.md` (added unseen per-tag & budget trade-off tables), `VIDEO_SCRIPT.md`, `README_RUN.md`, and created `SUBMISSION_CHECKLIST.md`.
 - **Phase 9 v1.0 (Final Audit & Tag):** Rule audit passed cleanly (zero runtime test-data reads, zero uncounted lookups, zero changes to protected files, zero Python 3.9 incompatibilities, zero hard-coded IDs/dev phrases, zero third-party imports). Final suite: `run_cases` 10/10, `test_robustness` 5/5, `check_filters` 300/300 (1.0000), `stress` 1800 items acc 0.994 / wrong 0 / SCORE 39.8, `eval_unseen` 220 items acc 1.000 / wrong 0 / SCORE 40.0, `evaluate.py` 300 items acc 1.000 / wrong 0 / searches 1.00 / SCORE 40.0 (baseline 20.0). Tagged `v1.0-safe` (early commits disabled per Phase 3 zero-wrong-commit rule).
+
+## V1 Definition-of-Done Checklist
+| Category | Item | Status | Commit / Notes |
+|---|---|---|---|
+| Code | `agent.py`, `parsing.py`, `lexicon.py`, `commit_policy.py` | [x] | `732bdbb` (passes all suites) |
+| Code | `build_lexicon.py`, `build_priors.py`, `priors.json`, `synth.py` | [x] | `65e74da` / `77042d9` |
+| Code | `train_risk.py`, `risk_model.json` | [ ] | TODO Phase 3 |
+| Code | `tools/profile_data.py`, `tools/check_filters.py`, `tools/stress.py`, `tools/eval_unseen.py`, `tools/sweep.py`, `tools/loss_report.py` | [x] | `db72824` / `ffc58d2` |
+| Code | `demo/server.py`, `demo/index.html` | [x] | `3f44892` |
+| Code | `tests/run_cases.py`, `tests/test_robustness.py` | [x] | `743b86f` |
+| Data | `data/synth.jsonl` (1,800 >= 1,500), `data/unseen.jsonl` (220) | [x] | `2e69004` / `db72824` |
+| Docs | `README_RUN.md`, `NOTES.md`, `ABSTRACT.md`, `RESULTS.md`, `VIDEO_SCRIPT.md`, `QA_PREP.md`, `SUBMISSION_CHECKLIST.md`, `DECISIONS.md`, `PROGRESS.md` | [x] | `75a1b8f` (reconcile again Phase 7) |
+| Docs | `README.md` (ours) & `docs/STARTER_README.md` | [ ] | TODO Phase 7 |
+| Docs | `TRAINING.md` | [ ] | TODO Phase 3 |
+| Docs | `CHANGELOG.md` | [ ] | TODO Phase 7 |
+| Docs | `improvements_roadmap.py` | [ ] | TODO Phase 8 |
+| Outputs | `results/dev_log.jsonl`, `results/sweep.csv` | [x] | generated (track in Phase 1) |
+| Outputs | `results/unseen_log.jsonl` | [ ] | TODO Phase 2 |
+| Git/CI | GitHub push (`PUSH_LOG.md`), `Makefile` (`train`, `all`, etc.), fresh clone | [ ] | TODO Phases 1, 3, 9, 10 |
