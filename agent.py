@@ -23,7 +23,7 @@ CONFIG = {
 }
 
 
-def _load_priors(path: Path) -> Dict[str, int]:
+def _load_json_dict(path: Path) -> dict:
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
@@ -44,7 +44,8 @@ class Agent:
     def __init__(self, tools, tracker_factory: Callable[[], Tracker] = Tracker) -> None:
         self.tools = tools
         self.tracker_factory = tracker_factory
-        self.priors: Dict[str, int] = _load_priors(CONFIG["priors_path"])
+        self.priors: Dict[str, int] = _load_json_dict(CONFIG["priors_path"])
+        self.risk_model: dict = _load_json_dict(CONFIG["risk_model_path"])
         self.search_cache: Dict[FrozenSet[Tuple[str, object]], List[dict]] = {}
         self.tracker: Optional[Tracker] = None
         self.request_id: str = ""
@@ -100,13 +101,15 @@ class Agent:
         self.search_cache[key] = hits
         return hits
 
-    def _build_decision_state(self, state: dict, filters: Dict[str, object]) -> dict:
+    def _build_decision_state(self, state: dict, filters: Dict[str, object], pos: int = 0) -> dict:
         active = {k: v for k, v in filters.items() if v is not None}
         key = frozenset(active.items())
         d_state = dict(state)
         d_state["prior_count"] = self._lookup_prior(active)
         d_state["slots_changed_since_search"] = key != self.last_searched_key
         d_state["cached_hits"] = self.search_cache.get(key)
+        if commit_policy.CONFIG.get("USE_RISK_MODEL") and self.risk_model:
+            d_state["risk_prob"] = commit_policy.score_risk(self.risk_model, state, pos)
         return d_state
 
     def observe(self, word: str) -> Optional[dict]:
@@ -131,14 +134,14 @@ class Agent:
                         self.request_id, pos, self.committed_id, word_str,
                     )
 
-            d_state = self._build_decision_state(state, filters)
+            d_state = self._build_decision_state(state, filters, pos)
             action = commit_policy.decide(d_state, pos, self.searches_used)
 
             max_wasted = int(commit_policy.CONFIG["MAX_WASTED_SEARCHES_PER_REQUEST"])
             if action == "search" and self.searches_used < max_wasted:
                 query = " ".join(self.words)
                 self._cached_search(query, filters)
-                d_state = self._build_decision_state(state, filters)
+                d_state = self._build_decision_state(state, filters, pos)
                 action = commit_policy.decide(d_state, pos, self.searches_used)
 
             out: Dict[str, object] = {"filters": filters, "confidence": min_conf}

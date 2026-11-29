@@ -38,3 +38,8 @@
 - **Decision:** Exposed and enforced `MAX_WASTED_SEARCHES_PER_REQUEST = 2` (default) in `commit_policy.CONFIG` and `Agent.observe()`, keeping `ENABLE_EARLY_COMMIT = False`.
 - **Why:** Across budgets `{0, 1, 2, 3, 5}`, `v1.0-safe` holds `40.00` score and `0` wrong commits at `1.00` search/req on both `dev` and `unseen`; even with the gate previewed ON (`QUIET_DELAY=3`), gains saturate at `budget=2` (`40.58` dev / `41.12` unseen). Keeping `MAX_WASTED_SEARCHES_PER_REQUEST=2` aligns with `MAX_SEARCHES=3`.
 - **Numbers:** Budget 2 -> Dev 40.00 (wrong 0, searches 1.00); Unseen 40.00 (wrong 0, searches 1.00).
+
+## 2026-11-29 — Phase 3 (Full Pipeline): Risk Model & 3-Split Sweep
+- **Decision:** Kept `train_risk.py` and `risk_model.json`, set `commit_policy.CONFIG["USE_RISK_MODEL"] = False`, and kept `ENABLE_EARLY_COMMIT = False` after the updated 3-split `tools/sweep.py`.
+- **Why:** 5-fold grouped CV achieved `AUC = 0.9188, Brier = 0.0951` (25 epochs; initial 35-epoch run achieved `AUC = 0.9240, Brier = 0.0925`). When used as a commit veto on `QUIET_DELAY=2..5`, strict thresholds (`<= 0.20`) reduced wrong commits to `0` on `synth`, `dev`, and `unseen`, but lowered scores (`39.65–39.99` vs `40.00`) due to wasted early searches before the veto, failing the `>= +0.3` score-gain acceptance criterion. The 72-config sweep across `tune`, `val`, and `unseen` again found `0` zero-wrong early-commit configs, confirming `v1.0-safe`.
+- **Numbers:** CV AUC `0.9188`, Brier `0.0951`; `results/sweep.csv` 72 rows (`0` zero-wrong across all 3 splits).

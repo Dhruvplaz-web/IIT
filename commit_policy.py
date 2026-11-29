@@ -2,7 +2,8 @@
 
 Python 3.9 compatible, standard library only. Never reads dev.jsonl or test data.
 """
-from typing import Dict, Optional
+import math
+from typing import Dict, List, Optional
 
 CONFIG: Dict[str, object] = {
     # Phase 3 mechanical selection: no config achieved 0 wrong commits on both
@@ -18,6 +19,51 @@ CONFIG: Dict[str, object] = {
     "USE_RISK_MODEL": False,
     "RISK_VETO_THRESHOLD": 0.50,
 }
+
+RISK_FEATURE_NAMES: List[str] = [
+    "position_norm",
+    "filled_slots_norm",
+    "recent_correction",
+    "words_since_change_norm",
+    "last_token_revisable",
+    "cue_or_number_open",
+    "trailing_hedge",
+    "min_conf",
+    "mean_conf",
+]
+
+
+def extract_risk_features(state: dict, position: int) -> List[float]:
+    """Compute fixed-order normalized risk features from tracker state and position."""
+    slots = state["slots"]
+    confs = [float(c) for v, c in slots.values() if v is not None]
+    filled = len(confs)
+    min_conf = min(confs) if confs else 0.0
+    mean_conf = (sum(confs) / filled) if filled else 0.0
+    return [
+        min(float(position), 25.0) / 25.0,
+        float(filled) / 5.0,
+        1.0 if state.get("recent_correction") else 0.0,
+        min(float(state.get("words_since_change", 0)), 10.0) / 10.0,
+        1.0 if state.get("last_token_revisable") else 0.0,
+        1.0 if (state.get("number_open") or state.get("cue_pending")) else 0.0,
+        1.0 if state.get("trailing_hedge") else 0.0,
+        min_conf,
+        mean_conf,
+    ]
+
+
+def score_risk(model: dict, state: dict, position: int) -> Optional[float]:
+    """Predict probability that the request will still be revised after this prefix."""
+    weights = model.get("weights")
+    if not weights:
+        return None
+    feats = extract_risk_features(state, position)
+    z = float(model.get("bias", 0.0)) + sum(float(w) * x for w, x in zip(weights, feats))
+    if z >= 0.0:
+        return 1.0 / (1.0 + math.exp(-z))
+    ez = math.exp(z)
+    return ez / (1.0 + ez)
 
 
 def product_consistent_with_slots(product: dict, slots: dict) -> bool:
