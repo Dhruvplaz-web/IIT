@@ -11,6 +11,7 @@ CONFIG: Dict[str, object] = {
     "QUIET_DELAY": 5,
     "MIN_SLOTS_FILLED": 3,
     "MAX_SEARCHES": 3,
+    "MAX_WASTED_SEARCHES_PER_REQUEST": 2,
     "USE_PRIORS": True,
     "PRIOR_MAX_WITH_PRICE": 8,
     "MIN_CONFIDENCE": 0.85,
@@ -89,9 +90,12 @@ def decide(state: dict, position: int, searches_used: int) -> str:
         return "wait"
 
     cached_hits = state.get("cached_hits")
+    max_wasted = int(CONFIG["MAX_WASTED_SEARCHES_PER_REQUEST"])
+    max_total_searches = min(int(CONFIG["MAX_SEARCHES"]), 1 + max_wasted)
     if cached_hits is None:
-        # Reserve 1 search for finish() if needed, so early searches stay < MAX_SEARCHES - 1
-        max_early_searches = max(0, int(CONFIG["MAX_SEARCHES"]) - 1)
+        # Stop early searches once the wasted-search budget is spent; finish()
+        # still performs the final check if needed.
+        max_early_searches = min(max_wasted, max(0, max_total_searches - 1))
         if (
             searches_used < max_early_searches
             and state.get("slots_changed_since_search", True)
@@ -109,7 +113,7 @@ def decide(state: dict, position: int, searches_used: int) -> str:
         return "wait"
 
     # (f) Within search budget
-    if searches_used >= int(CONFIG["MAX_SEARCHES"]):
+    if searches_used >= max_total_searches:
         return "wait"
 
     # Optional learned risk-model veto (Phase 4)

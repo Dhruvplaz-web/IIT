@@ -36,3 +36,18 @@
 ## Phase 3 Sweep Summary (`results/sweep.csv`, 72 configs)
 - Validation split (`odd dev`, 150 requests): `val_wrong = 0` across all 72 configs; highest `val_score = 42.5197` (`QUIET_DELAY=2`, `val_earliness=4.38%`, `val_searches=1.0533`).
 - Tuning split (`synth + even dev`, 1,950 requests): `0/72` configs achieved `0` wrong commits (`tune_wrong` ranged from `31` at `QUIET_DELAY=2` to `4` at `QUIET_DELAY=5`). Per the mechanical zero-wrong rule, `ENABLE_EARLY_COMMIT` was set to `False`.
+
+## Tunable Search Budget Trade-Off (`MAX_WASTED_SEARCHES_PER_REQUEST`)
+
+| Budget | Mode | Dev Score | Dev Wrong | Dev Searches | Unseen Score | Unseen Wrong | Unseen Searches |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 0 | `v1.0-safe` (gate OFF) | 40.00 | 0 | 1.00 | 40.00 | 0 | 1.00 |
+| 1 | `v1.0-safe` (gate OFF) | 40.00 | 0 | 1.00 | 40.00 | 0 | 1.00 |
+| 2 (default) | `v1.0-safe` (gate OFF) | 40.00 | 0 | 1.00 | 40.00 | 0 | 1.00 |
+| 3 | `v1.0-safe` (gate OFF) | 40.00 | 0 | 1.00 | 40.00 | 0 | 1.00 |
+| 5 | `v1.0-safe` (gate OFF) | 40.00 | 0 | 1.00 | 40.00 | 0 | 1.00 |
+| 0 | Gate ON (`QUIET_DELAY=3`) | 40.00 | 0 | 1.00 | 40.00 | 0 | 1.00 |
+| 1 | Gate ON (`QUIET_DELAY=3`) | 40.56 | 0 | 1.02 | 41.12 | 0 | 1.13 |
+| 2 | Gate ON (`QUIET_DELAY=3`) | 40.58 | 0 | 1.02 | 41.12 | 0 | 1.13 |
+| 3 | Gate ON (`QUIET_DELAY=3`) | 40.58 | 0 | 1.02 | 41.12 | 0 | 1.13 |
+| 5 | Gate ON (`QUIET_DELAY=3`) | 40.58 | 0 | 1.02 | 41.12 | 0 | 1.13 |

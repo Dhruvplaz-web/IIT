@@ -134,7 +134,8 @@ class Agent:
             d_state = self._build_decision_state(state, filters)
             action = commit_policy.decide(d_state, pos, self.searches_used)
 
-            if action == "search":
+            max_wasted = int(commit_policy.CONFIG["MAX_WASTED_SEARCHES_PER_REQUEST"])
+            if action == "search" and self.searches_used < max_wasted:
                 query = " ".join(self.words)
                 self._cached_search(query, filters)
                 d_state = self._build_decision_state(state, filters)

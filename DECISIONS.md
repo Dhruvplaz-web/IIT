@@ -33,3 +33,8 @@
 - **Decision:** Kept `tools/loss_report.py` and reverted the experimental `fuzzy_min_ratio_dist1_len6 = 0.80` tweak (`git checkout -- parsing.py`), leaving `ENABLE_EARLY_COMMIT = False`.
 - **Why:** `tools/loss_report.py` on `results/dev_log.jsonl` showed `0.00` pts lost to wrong final answers, `0.00` pts lost to wrong commits, `0.00` pts lost to wasted searches, and `9.78` pts from foregone earliness (mean oracle `16.3%`) due to the safe fallback. Testing `fuzzy_min_ratio_dist1_len6 = 0.80` yielded 0 accuracy gain on `synth.jsonl` (`0.994`, `typo` 0.928) and raised `dev` p95 latency (`0.03 -> 0.09 ms`), so it was reverted per the freeze-and-revert rule. We did not re-enable early commits because Phase 3 proved `0` wrong commits could not be guaranteed on delayed synthetic corrections without loosening safety.
 - **Numbers:** 0.00 pts recoverable from wrong answers/wasted searches; 9.78 pts intentionally traded for 0 wrong commits.
+
+## 2026-11-29 — Phase 5 (v1.0): Tunable Search Budget
+- **Decision:** Exposed and enforced `MAX_WASTED_SEARCHES_PER_REQUEST = 2` (default) in `commit_policy.CONFIG` and `Agent.observe()`, keeping `ENABLE_EARLY_COMMIT = False`.
+- **Why:** Across budgets `{0, 1, 2, 3, 5}`, `v1.0-safe` holds `40.00` score and `0` wrong commits at `1.00` search/req on both `dev` and `unseen`; even with the gate previewed ON (`QUIET_DELAY=3`), gains saturate at `budget=2` (`40.58` dev / `41.12` unseen). Keeping `MAX_WASTED_SEARCHES_PER_REQUEST=2` aligns with `MAX_SEARCHES=3`.
+- **Numbers:** Budget 2 -> Dev 40.00 (wrong 0, searches 1.00); Unseen 40.00 (wrong 0, searches 1.00).
