@@ -48,7 +48,7 @@ A zero-dependency, Python 3.9+ standard-library streaming shopping agent that re
 
 ## Quick Start
 ```bash
-cd ps1-anticipatory-commerce
+cd IIT
 python tasks.py all    # or `make all`: runs train + test + eval + stress + unseen
 python tasks.py demo   # or `make demo`: starts http://127.0.0.1:8080 interactive UI
 ```

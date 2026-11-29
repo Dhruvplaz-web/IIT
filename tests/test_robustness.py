@@ -42,11 +42,30 @@ def test_odd_inputs_and_empty_finish() -> None:
 
     # finish() with zero words
     agent.start("empty")
-    assert agent.finish() is not None  # top catalogue item from query-only search
+    empty_pid = agent.finish()
+    assert isinstance(empty_pid, str) and empty_pid.startswith("P")
 
-    # empty strings, punctuation, emoji, long words, Devanagari, repeated words
+    # Individual edge-case requests: empty word, punctuation-only, emoji,
+    # 200-char word, Devanagari, and repeated words
+    isolated_cases = {
+        "empty-word": ["", "   "],
+        "punctuation-only": ["...", "?!,", "---", "()[]"],
+        "emoji": ["🔥", "👟", "✨", "🔥👟✨"],
+        "word-200-chars": ["a" * 200],
+        "devanagari": ["काला", "जूते", "₹1500"],
+        "repeated-words": ["black"] * 12 + ["shoes"] * 8,
+    }
+    for req_id, req_words in isolated_cases.items():
+        agent.start(req_id)
+        for w in req_words:
+            out = agent.observe(w)
+            assert isinstance(out, dict), f"{req_id} observe({w!r}) returned {out!r}"
+        pid = agent.finish()
+        assert isinstance(pid, str) and pid.startswith("P"), f"{req_id} finish returned {pid!r}"
+
+    # Combined odd inputs inside one request
     odd_words = [
-        "", "   ", "...", "?!,", "🔥👟✨", "x" * 5000,
+        "", "   ", "...", "?!,", "🔥👟✨", "x" * 200, "x" * 5000,
         "काला", "जूते", "₹1500", "black", "black", "black",
         "running", "shoes", "size", "9",
     ]
@@ -55,7 +74,7 @@ def test_odd_inputs_and_empty_finish() -> None:
         out = agent.observe(w)
         assert isinstance(out, dict)
     pid = agent.finish()
-    assert pid is not None
+    assert isinstance(pid, str) and pid.startswith("P")
 
 
 def test_1000_word_request_and_latency() -> None:
@@ -73,28 +92,64 @@ def test_1000_word_request_and_latency() -> None:
 
 
 def test_no_state_leak_and_determinism() -> None:
-    tools = Tools()
-    agent = Agent(tools)
+    reused_tools = Tools()
+    reused = Agent(reused_tools)
 
-    agent.start("req-a")
-    for w in ["red", "Tanaro", "kurta", "size", "M", "under", "1500"]:
-        agent.observe(w)
-    _ = agent.finish()
+    # Request A fills every slot and populates search_cache / words / searches_used
+    req_a_words = ["red", "Tanaro", "kurta", "size", "M", "under", "1500"]
+    reused.start("req-a")
+    for w in req_a_words:
+        reused.observe(w)
+    _ = reused.finish()
 
-    # Next request mentions only colour/category; must not inherit brand/size/price from req-a
+    # Request B on the reused agent must match a brand-new fresh agent identically
     req_b_words = ["black", "Pacevo", "running", "shoes", "size", "9"]
-    agent.start("req-b1")
-    out1 = [agent.observe(w) for w in req_b_words]
-    fin1 = agent.finish()
+    reused.start("req-b")
+    out_reused = [reused.observe(w) for w in req_b_words]
+    fin_reused = reused.finish()
+    searches_reused = reused.searches_used
 
-    agent.start("req-b2")
-    out2 = [agent.observe(w) for w in req_b_words]
-    fin2 = agent.finish()
+    fresh_tools = Tools()
+    fresh = Agent(fresh_tools)
+    fresh.start("req-b")
+    out_fresh = [fresh.observe(w) for w in req_b_words]
+    fin_fresh = fresh.finish()
+    searches_fresh = fresh.searches_used
 
-    assert out1 == out2
-    assert fin1 == fin2
-    assert out1[-1]["filters"]["brand"] == "Pacevo"
-    assert out1[-1]["filters"]["max_price"] is None
+    assert out_reused == out_fresh
+    assert fin_reused == fin_fresh
+    assert searches_reused == searches_fresh
+    assert out_reused[-1]["filters"]["brand"] == "Pacevo"
+    assert out_reused[-1]["filters"]["max_price"] is None
+
+    # Determinism: running the same words twice on the reused agent produces identical results
+    reused.start("req-b-repeat")
+    out_repeat = [reused.observe(w) for w in req_b_words]
+    fin_repeat = reused.finish()
+    assert out_repeat == out_reused
+    assert fin_repeat == fin_reused
+
+    # start() also clears error/commit flags from a prior request
+    reused.safe_disable_early_commit = True
+    reused.committed_id = "P9999"
+    reused.correction_since_commit = True
+    reused.commit_traces = ["stale"]
+    reused.start("req-c")
+    assert reused.safe_disable_early_commit is False
+    assert reused.committed_id is None
+    assert reused.correction_since_commit is False
+    assert reused.commit_traces == []
+    assert reused.words == []
+    assert reused.searches_used == 0
+    assert reused.search_cache == {}
+    assert reused.last_searched_key is None
+    out_c = [reused.observe(w) for w in req_a_words]
+    fin_c = reused.finish()
+
+    fresh2 = Agent(Tools())
+    fresh2.start("req-c")
+    assert out_c == [fresh2.observe(w) for w in req_a_words]
+    assert fin_c == fresh2.finish()
 
 
 def test_category_fallback_never_none() -> None:

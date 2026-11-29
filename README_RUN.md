@@ -1,6 +1,6 @@
 # How to Run Tests, Evaluation, and Demo
 
-All commands run from `ps1-anticipatory-commerce/` using the Python standard library only (no external packages).
+All commands run from `IIT/` using the Python standard library only (no external packages).
 
 > **Python Version Note:** Verified on **Python 3.12.10** (`py -0p` found no Python 3.9 binary on this machine, so Python 3.9 runtime execution is **UNVERIFIED**; Python 3.9 syntax/AST compatibility is verified statically).
 

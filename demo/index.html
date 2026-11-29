@@ -220,7 +220,7 @@
     <div class="input-row">
       <input id="queryInput" type="text" placeholder="Type a shopping request word by word..." aria-label="Shopping request">
       <select id="gateMode" aria-label="Commit gate mode">
-        <option value="config">Active CONFIG (v0.2-safe)</option>
+        <option value="config">Active CONFIG (v1.0-safe)</option>
         <option value="gate_on">Preview Gate ON (QUIET_DELAY=3)</option>
       </select>
       <button id="micBtn" type="button" title="Voice input via browser SpeechRecognition">Mic</button>
@@ -229,9 +229,9 @@
     <div id="tokenStream" class="token-stream" aria-live="polite"></div>
   </section>
 
-  <div id="commitBanner" class="banner" role="status">
-    <div id="bannerTitle"></div>
-    <div id="bannerTrace" class="trace-line"></div>
+  <div id="commitBanner" class="banner visible warn" role="status">
+    <div id="bannerTitle">Early commit OFF — waiting for the end of the request</div>
+    <div id="bannerTrace" class="trace-line">Stream a request to inspect word-by-word slots before final verification.</div>
   </div>
 
   <div class="grid">
@@ -291,6 +291,48 @@ const healthBadge = document.getElementById("healthBadge");
 const micBtn = document.getElementById("micBtn");
 
 let animTimer = null;
+let simSeq = 0;
+let defaultEarlyCommit = false;
+
+function escapeHtml(val) {
+  return String(val)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function setWaitingBanner(title, trace) {
+  commitBanner.classList.remove("visible", "warn");
+  commitBanner.classList.add("visible", "warn");
+  bannerTitle.textContent = title;
+  bannerTrace.textContent = trace;
+}
+
+function resetWaitingState() {
+  renderEmptySlots();
+  tokenStream.innerHTML = "";
+  candCounter.textContent = "1074";
+  quietStats.textContent = "0 / 0";
+  agentResult.textContent = "Stream a request to inspect recovered product and confidence.";
+  baseWait.textContent = "—";
+  baseSearches.textContent = "—";
+  basePid.textContent = "—";
+  baseProd.textContent = "Waiting for simulation...";
+  const earlyExpected = gateMode.value === "gate_on" || defaultEarlyCommit;
+  if (earlyExpected) {
+    setWaitingBanner(
+      "Preview Gate ON — ready to evaluate commit gates",
+      "Waiting for a request to stream."
+    );
+  } else {
+    setWaitingBanner(
+      "Early commit OFF — waiting for the end of the request",
+      "All words are processed safely before final product verification."
+    );
+  }
+}
 
 function renderEmptySlots() {
   slotsGrid.innerHTML = SLOT_KEYS.map(k => `
@@ -307,7 +349,7 @@ function renderStep(step, totalWords, allSteps) {
     let cls = "token";
     if (s.commit) cls += " committed";
     else if (idx + 1 === step.index) cls += " active";
-    return `<span class="${cls}">${s.word}</span>`;
+    return `<span class="${cls}">${escapeHtml(s.word)}</span>`;
   }).join("");
 
   candCounter.textContent = String(step.candidates);
@@ -325,7 +367,8 @@ function renderStep(step, totalWords, allSteps) {
     if (corrMap[k]) {
       void chip.offsetWidth;
       chip.classList.add("corrected");
-      valEl.innerHTML = `<span class="slot-old">${corrMap[k].from}</span>${info.value}`;
+      const valText = info.value !== null ? escapeHtml(info.value) : "—";
+      valEl.innerHTML = `<span class="slot-old">${escapeHtml(corrMap[k].from)}</span>${valText}`;
     } else {
       valEl.textContent = info.value !== null ? String(info.value) : "—";
     }
@@ -335,36 +378,53 @@ function renderStep(step, totalWords, allSteps) {
 
 async function runSimulation(animate) {
   if (animTimer) { clearInterval(animTimer); animTimer = null; }
+  const mySeq = ++simSeq;
   const text = queryInput.value.trim();
   if (!text) {
-    renderEmptySlots();
-    tokenStream.innerHTML = "";
-    candCounter.textContent = "1074";
-    commitBanner.classList.remove("visible");
+    resetWaitingState();
     return;
   }
-  const resp = await fetch("/api/simulate", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, gate_mode: gateMode.value })
-  });
-  const data = await resp.json();
-  if (!data.steps || !data.steps.length) return;
+  let data;
+  try {
+    const resp = await fetch("/api/simulate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, gate_mode: gateMode.value })
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    data = await resp.json();
+  } catch (err) {
+    if (mySeq !== simSeq) return;
+    setWaitingBanner("Simulation error", `Could not reach /api/simulate (${err.message || err}).`);
+    return;
+  }
+  if (mySeq !== simSeq) return;
+  if (!data.steps || !data.steps.length) {
+    resetWaitingState();
+    return;
+  }
 
   commitBanner.classList.remove("visible", "warn");
   const showFinal = () => {
     if (data.committed_pid) {
+      commitBanner.classList.remove("warn");
       commitBanner.classList.add("visible");
       bannerTitle.textContent = `COMMITTED ${data.committed_pid} at word ${data.committed_word} of ${data.total_words}`;
       bannerTrace.textContent = (data.traces && data.traces[0]) || "";
     } else {
-      commitBanner.classList.add("visible", "warn");
-      bannerTitle.textContent = `HELD UNTIL FINISH (word ${data.total_words} of ${data.total_words}) — Safe verification`;
-      bannerTrace.textContent = `gate_active=${data.gate_active} | searches=${data.searches} | final=${data.final_pid || "None"}`;
+      const waitReason = data.gate_active
+        ? "Gate held until end of request"
+        : "Early commit OFF — waited for the end of the request";
+      setWaitingBanner(
+        `HELD UNTIL FINISH (word ${data.total_words} of ${data.total_words}) — ${waitReason}`,
+        `gate_active=${data.gate_active} | searches=${data.searches} | final=${data.final_pid || "None"}`
+      );
     }
     if (data.final_product) {
       const p = data.final_product;
-      agentResult.innerHTML = `<strong>Our Agent:</strong> ${p.product_id} — ${p.title} (₹${p.price}, size ${p.size || "N/A"}, searches: ${data.searches})`;
+      agentResult.innerHTML = `<strong>Our Agent:</strong> ${escapeHtml(p.product_id)} — ${escapeHtml(p.title)} (₹${escapeHtml(p.price)}, size ${escapeHtml(p.size || "N/A")}, searches: ${escapeHtml(data.searches)})`;
     } else {
       agentResult.textContent = `Our Agent returned: ${data.final_pid || "None"} (searches: ${data.searches})`;
     }
@@ -373,7 +433,7 @@ async function runSimulation(animate) {
     basePid.textContent = data.baseline.final_pid || "None";
     if (data.baseline.final_product) {
       const bp = data.baseline.final_product;
-      baseProd.innerHTML = `<strong>Baseline:</strong> ${bp.product_id} — ${bp.title} (₹${bp.price}, size ${bp.size || "N/A"})`;
+      baseProd.innerHTML = `<strong>Baseline:</strong> ${escapeHtml(bp.product_id)} — ${escapeHtml(bp.title)} (₹${escapeHtml(bp.price)}, size ${escapeHtml(bp.size || "N/A")})`;
     } else {
       baseProd.textContent = "Baseline failed to find an exact product match.";
     }
@@ -386,13 +446,45 @@ async function runSimulation(animate) {
   }
 
   let i = 0;
+  let committedShown = false;
   renderEmptySlots();
+  if (!data.gate_active) {
+    setWaitingBanner(
+      `Early commit OFF — waiting for the end of the request (0 of ${data.total_words} words)`,
+      "Collecting slots safely; final product search runs at finish()."
+    );
+  } else {
+    setWaitingBanner(
+      `Evaluating commit gates — waiting for stable signal (0 of ${data.total_words} words)`,
+      `quiet_delay=${data.quiet_delay}`
+    );
+  }
   animTimer = setInterval(() => {
-    renderStep(data.steps[i], data.total_words, data.steps);
-    if (data.steps[i].commit) {
+    if (mySeq !== simSeq) {
+      clearInterval(animTimer);
+      animTimer = null;
+      return;
+    }
+    const step = data.steps[i];
+    renderStep(step, data.total_words, data.steps);
+    if (step.commit) {
+      committedShown = true;
+      commitBanner.classList.remove("warn");
       commitBanner.classList.add("visible");
-      bannerTitle.textContent = `COMMITTED ${data.steps[i].commit} at word ${data.steps[i].index} of ${data.total_words}`;
-      bannerTrace.textContent = data.steps[i].trace || "";
+      bannerTitle.textContent = `COMMITTED ${step.commit} at word ${step.index} of ${data.total_words}`;
+      bannerTrace.textContent = step.trace || "";
+    } else if (!committedShown) {
+      if (!data.gate_active) {
+        setWaitingBanner(
+          `Early commit OFF — waiting for the end of the request (word ${step.index} of ${data.total_words})`,
+          "Collecting slots safely; final product search runs at finish()."
+        );
+      } else {
+        setWaitingBanner(
+          `Evaluating commit gates — waiting for stable signal (word ${step.index} of ${data.total_words})`,
+          `words_since_change=${step.words_since_change} | candidates=${step.candidates}`
+        );
+      }
     }
     i += 1;
     if (i >= data.steps.length) {
@@ -431,12 +523,16 @@ if (!SpeechRec) {
 }
 
 fetch("/api/health").then(r => r.json()).then(h => {
+  defaultEarlyCommit = Boolean(h.enable_early_commit);
   healthBadge.textContent = `Gate=${h.enable_early_commit ? "ON" : "SAFE OFF"} · Quiet=${h.quiet_delay} · Priors=${h.use_priors}`;
+  if (!queryInput.value.trim()) {
+    resetWaitingState();
+  }
 }).catch(() => {
   healthBadge.textContent = "Server offline";
 });
 
-renderEmptySlots();
+resetWaitingState();
 </script>
 </body>
 </html>

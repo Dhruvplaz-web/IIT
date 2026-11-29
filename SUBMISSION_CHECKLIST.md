@@ -10,7 +10,7 @@ Collect the following in **one** Google Drive folder before the Round 1 deadline
 
 ## 2. Exact Commands to Regenerate Results (Windows / Linux / macOS)
 ```bash
-cd ps1-anticipatory-commerce
+cd IIT
 python tasks.py test
 python tasks.py check
 python tasks.py eval

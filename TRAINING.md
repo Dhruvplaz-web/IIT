@@ -53,6 +53,6 @@ Sweeping `72` combinations (`QUIET_DELAY {2,3,4,5} x MIN_SLOTS_FILLED {2,3,4} x 
 
 ## 4. Reproduction Commands
 ```bash
-cd ps1-anticipatory-commerce
+cd IIT
 make all
 ```

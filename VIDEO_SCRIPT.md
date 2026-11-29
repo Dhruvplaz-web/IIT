@@ -3,7 +3,7 @@
 ## Launch & Pre-Flight Checklist
 - **Launch command:**
   ```bash
-  cd ps1-anticipatory-commerce
+  cd IIT
   python demo/server.py --port 8080
   ```
 - **Browser target:** Open `http://127.0.0.1:8080` at `1440x900` (`100%` zoom).
