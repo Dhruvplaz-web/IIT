@@ -43,3 +43,4 @@ python evaluate.py --agent agent.py
 cd E:\Software\IIT
 Remove-Item -Recurse -Force $tmp
 ```
+| Task 1 (`main`, unsandboxed) | `fd90119` | `git push -u origin main && git push origin --tags && git push -u origin feat/v1.0` | OK | Pushed `main`, `feat/v1.0`, and tags `v0.1-safe`, `v0.2-safe`, `v1.0-safe` to `https://github.com/Dhruvplaz-web/IIT.git`. Fresh `git clone` passed `run_cases.py` (10/10), `test_robustness.py` (6/6), and `evaluate.py` (1.000 / 40.0 / 0 wrong). |
