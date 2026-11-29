@@ -14,3 +14,12 @@
 - **Decision:** Implemented offline `build_priors.py` -> `priors.json` (2,542 subset counts, no IDs/prices) and 7-gate `commit_policy.decide` with default `QUIET_DELAY=3, MIN_SLOTS_FILLED=3, MAX_SEARCHES=3, USE_PRIORS=True`.
 - **Why:** On `dev.jsonl`, the gate earned +0.6 score (40.6 vs 40.0) with 0 wrong commits and 1.02 searches/req. However, on `data/synth.jsonl`, delayed corrections after 3-word fillers caused 21 wrong commits (score 40.4), showing `QUIET_DELAY=3` is still vulnerable to 3-4 word filler delays before a correction marker; Phase 3 will sweep `QUIET_DELAY` and other parameters mechanically.
 - **Numbers:** Dev SCORE 40.6 (acc 1.000, wrong 0, searches 1.02); Synth SCORE 40.4 (acc 0.994, wrong 21, searches 1.12).
+
+## 2026-11-29 — Phase 3: Grid Search Sweep & Safe Fallback
+- **Decision:** Disabled early commit (`ENABLE_EARLY_COMMIT = False`, keeping `QUIET_DELAY=5, MIN_SLOTS_FILLED=3, MAX_SEARCHES=3, USE_PRIORS=True` in `commit_policy.CONFIG`).
+- **Why:** Across all 72 grid configurations saved in `results/sweep.csv`, 0 configurations achieved `0 wrong commits` on both the tuning split (`synth.jsonl` + even `dev.jsonl`, 1,950 requests) and validation split (odd `dev.jsonl`, 150 requests). Even on `val` alone every config had `0` wrong commits (peaking at `val_score = 42.5197` with `QUIET_DELAY=2`), while on `tune` delayed corrections in `synth.jsonl` produced 4 wrong commits even at `QUIET_DELAY=5` (`tune_score = 39.8895`, below v0.1's `40.0`). Per the mechanical selection rule, when no config has 0 wrong commits on both splits, early commits are disabled to guarantee 0 wrong commits under the `-1.0` penalty.
+- **Numbers:** 72 configs tested; 0 zero-wrong on both splits; `val_wrong=0` on all 72, `tune_wrong` ranged 4..31; fallback `v0.2-safe` dev SCORE 40.0 (acc 1.000, wrong 0, searches 1.00), synth SCORE 39.8 (acc 0.994, wrong 0, searches 1.00).
+
+## 2026-11-29 — Phase 4: Learned Risk Model (Skipped)
+- **Decision:** Skipped Phase 4 (`train_risk.py`, `risk_model.json`).
+- **Why:** Phase 4 is gated on `"Only if Phase 3 found a safe config"`. Because Phase 3 found 0 zero-wrong configs across the grid and set `ENABLE_EARLY_COMMIT = False`, there is no active early-commit baseline for a learned veto layer to gate.

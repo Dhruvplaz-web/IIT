@@ -5,8 +5,10 @@ Python 3.9 compatible, standard library only. Never reads dev.jsonl or test data
 from typing import Dict, Optional
 
 CONFIG: Dict[str, object] = {
-    "ENABLE_EARLY_COMMIT": True,
-    "QUIET_DELAY": 3,
+    # Phase 3 mechanical selection: no config achieved 0 wrong commits on both
+    # tune (synth+even dev) and val (odd dev), so early commit is disabled.
+    "ENABLE_EARLY_COMMIT": False,
+    "QUIET_DELAY": 5,
     "MIN_SLOTS_FILLED": 3,
     "MAX_SEARCHES": 3,
     "USE_PRIORS": True,
