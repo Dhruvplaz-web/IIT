@@ -53,6 +53,7 @@ class Agent:
         self.last_searched_key: Optional[FrozenSet[Tuple[str, object]]] = None
         self.committed_id: Optional[str] = None
         self.correction_since_commit: bool = False
+        self.safe_disable_early_commit: bool = False
         self.commit_traces: List[str] = []
 
     def start(self, request_id: str) -> None:
@@ -65,6 +66,7 @@ class Agent:
         self.last_searched_key = None
         self.committed_id = None
         self.correction_since_commit = False
+        self.safe_disable_early_commit = False
         self.commit_traces = []
 
     def _extract_filters(self, state: dict) -> Tuple[Dict[str, object], float]:
@@ -109,64 +111,79 @@ class Agent:
 
     def observe(self, word: str) -> Optional[dict]:
         """Update tracker on one word and consult commit_policy for search/commit."""
-        assert self.tracker is not None
-        self.words.append(word)
-        pos = len(self.words)
-        state = self.tracker.update(word)
-        filters, min_conf = self._extract_filters(state)
+        try:
+            if self.tracker is None:
+                self.tracker = self.tracker_factory()
+            word_str = "" if word is None else str(word)
+            self.words.append(word_str)
+            pos = len(self.words)
+            state = self.tracker.update(word_str)
+            filters, min_conf = self._extract_filters(state)
 
-        if self.committed_id is not None and state.get("recent_correction"):
-            if not self.correction_since_commit:
-                self.correction_since_commit = True
-                logger.warning(
-                    "POST-COMMIT CORRECTION req=%s word=%d committed=%s token=%r",
-                    self.request_id, pos, self.committed_id, word,
-                )
+            if self.safe_disable_early_commit:
+                return {"filters": filters, "confidence": min_conf}
 
-        d_state = self._build_decision_state(state, filters)
-        action = commit_policy.decide(d_state, pos, self.searches_used)
+            if self.committed_id is not None and state.get("recent_correction"):
+                if not self.correction_since_commit:
+                    self.correction_since_commit = True
+                    logger.warning(
+                        "POST-COMMIT CORRECTION req=%s word=%d committed=%s token=%r",
+                        self.request_id, pos, self.committed_id, word_str,
+                    )
 
-        if action == "search":
-            query = " ".join(self.words)
-            self._cached_search(query, filters)
             d_state = self._build_decision_state(state, filters)
             action = commit_policy.decide(d_state, pos, self.searches_used)
 
-        out: Dict[str, object] = {"filters": filters, "confidence": min_conf}
+            if action == "search":
+                query = " ".join(self.words)
+                self._cached_search(query, filters)
+                d_state = self._build_decision_state(state, filters)
+                action = commit_policy.decide(d_state, pos, self.searches_used)
 
-        if action == "commit":
-            hits = d_state["cached_hits"] or []
-            if len(hits) == 1:
-                pid = hits[0]["product_id"]
-                allow_commit = self.committed_id is None or (
-                    self.committed_id != pid and self.correction_since_commit
-                )
-                if allow_commit:
-                    self.committed_id = pid
-                    self.correction_since_commit = False
-                    trace = (
-                        f"commit req={self.request_id} word={pos} pid={pid} "
-                        f"candidates=1 quiet={state['words_since_change']} "
-                        f"searches={self.searches_used}"
+            out: Dict[str, object] = {"filters": filters, "confidence": min_conf}
+
+            if action == "commit":
+                hits = d_state["cached_hits"] or []
+                if len(hits) == 1:
+                    pid = hits[0]["product_id"]
+                    allow_commit = self.committed_id is None or (
+                        self.committed_id != pid and self.correction_since_commit
                     )
-                    self.commit_traces.append(trace)
-                    logger.info(trace)
-                    out["commit"] = pid
+                    if allow_commit:
+                        self.committed_id = pid
+                        self.correction_since_commit = False
+                        trace = (
+                            f"commit req={self.request_id} word={pos} pid={pid} "
+                            f"candidates=1 quiet={state['words_since_change']} "
+                            f"searches={self.searches_used}"
+                        )
+                        self.commit_traces.append(trace)
+                        logger.info(trace)
+                        out["commit"] = pid
 
-        return out
+            return out
+        except Exception as exc:
+            self.safe_disable_early_commit = True
+            logger.exception("observe failed safely on req=%s: %s", self.request_id, exc)
+            return None
 
     def finish(self) -> Optional[str]:
         """Re-verify the full request with finalized filters and return product_id."""
-        assert self.tracker is not None
-        state = self.tracker.finalize()
-        slots = state["slots"]
+        if self.tracker is None:
+            self.tracker = self.tracker_factory()
         query = " ".join(self.words)
+        try:
+            state = self.tracker.finalize()
+            slots = state["slots"]
+            active_items: List[Tuple[str, object, float]] = [
+                (k, slots[k][0], slots[k][1])
+                for k in CONFIG["slot_keys"]
+                if slots[k][0] is not None
+            ]
+        except Exception as exc:
+            logger.exception("tracker.finalize failed safely on req=%s: %s", self.request_id, exc)
+            active_items = []
 
-        active_items: List[Tuple[str, object, float]] = [
-            (k, slots[k][0], slots[k][1])
-            for k in CONFIG["slot_keys"]
-            if slots[k][0] is not None
-        ]
         filters: Dict[str, object] = {k: v for k, v, _c in active_items}
 
         hits = self._cached_search(query, filters)
@@ -184,7 +201,19 @@ class Agent:
         cumulative = dict(filters)
         for drop_key, _val, _conf in ordered_by_conf:
             cumulative.pop(drop_key, None)
-            hits = self._cached_search(query, cumulative)
+            if cumulative:
+                hits = self._cached_search(query, cumulative)
+                if hits:
+                    return hits[0]["product_id"]
+
+        # Explicit category-only fallback before dropping all filters.
+        if "category" in filters:
+            hits = self._cached_search(query, {"category": filters["category"]})
+            if hits:
+                return hits[0]["product_id"]
+
+        if filters:
+            hits = self._cached_search(query, {})
             if hits:
                 return hits[0]["product_id"]
 

@@ -11,7 +11,8 @@
 | `v0.2-safe` (Phase 3 selected, gate off) | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.05 ms/word |
 | `v0.2-safe` (Phase 3 selected, gate off) | `synth.jsonl` (1800) | 39.8 | 0.994 | 0 | 0.0% | 1.00 | 0.08 ms/word |
 | `unseen-before` (`v0.2-safe`) | `unseen.jsonl` (220) | 35.5 | 0.900 | 0 | 0.0% | 1.25 | 0.10 ms/word |
-| `unseen-after` (`v1.0`, Phase 2) | `unseen.jsonl` (220) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.06 ms/word |
+| `unseen-after` (`v1.0`, Phase 2) | `unseen.jsonl` (220) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.06 ms/word (p95 0.04 ms) |
+| `v1.0-robust` (`dev.jsonl`, Phase 3) | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.05 ms/word (p95 0.03 ms) |
 
 ## Per-Tag Breakdown on `dev.jsonl` (300 requests)
 

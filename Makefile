@@ -6,6 +6,7 @@ eval:
 
 test:
 	python tests/run_cases.py
+	python tests/test_robustness.py
 
 check:
 	python tools/check_filters.py

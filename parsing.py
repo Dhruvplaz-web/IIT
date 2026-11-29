@@ -16,6 +16,7 @@ CONFIG = {
     "size_cue_ttl_words": 3,
     "post_cue_max_gap_words": 2,
     "fuzzy_min_len": 5,
+    "fuzzy_max_len": 40,
     "fuzzy_min_ratio": 0.84,
     "conf_exact": 1.0,
     "conf_synonym": 0.9,
@@ -211,7 +212,7 @@ def _edit_distance(a: str, b: str) -> int:
 
 
 def _fuzzy_lookup(token: str) -> Optional[Tuple[str, str, float]]:
-    if len(token) < CONFIG["fuzzy_min_len"] or token in _NON_FUZZY:
+    if len(token) < CONFIG["fuzzy_min_len"] or len(token) > CONFIG["fuzzy_max_len"] or token in _NON_FUZZY:
         return None
     if any(ch.isdigit() for ch in token):
         return None
