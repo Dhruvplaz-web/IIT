@@ -29,122 +29,89 @@ CONFIG = {
 
 def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
     """Replay text word-by-word through Agent and BaselineAgent."""
+    _ = gate_mode
     words = [w for w in text.strip().split() if w]
-    orig_enable = commit_policy.CONFIG["ENABLE_EARLY_COMMIT"]
-    orig_quiet = commit_policy.CONFIG["QUIET_DELAY"]
-    try:
-        if gate_mode == "gate_on":
-            commit_policy.CONFIG["ENABLE_EARLY_COMMIT"] = True
-            commit_policy.CONFIG["QUIET_DELAY"] = 3
-        elif gate_mode == "gate_off":
-            commit_policy.CONFIG["ENABLE_EARLY_COMMIT"] = False
 
-        agent_tools = Tools()
-        agent = Agent(agent_tools)
-        agent.start("demo-req")
+    agent_tools = Tools()
+    agent = Agent(agent_tools)
+    agent.start("demo-req")
 
-        # Separate Tools observer only for UI candidate-count telemetry
-        probe_tools = Tools()
+    # Separate Tools observer only for UI candidate-count & product-card lookup
+    probe_tools = Tools()
+    catalogue_by_id = {p["product_id"]: p for p in probe_tools.search("", {}, k=2000)}
 
-        steps: List[dict] = []
-        committed_word = None
-        committed_pid = None
-        prev_slots: Dict[str, object] = {k: None for k in CONFIG["slot_keys"]}
+    steps: List[dict] = []
+    prev_slots: Dict[str, object] = {k: None for k in CONFIG["slot_keys"]}
 
-        for idx, word in enumerate(words, 1):
-            out = agent.observe(word) or {}
-            state = agent.tracker.state() if agent.tracker is not None else {}
-            slots_raw = state.get("slots", {})
-            slot_detail = {}
-            active_filters = {}
-            corrections = []
-            for k in CONFIG["slot_keys"]:
-                val, conf = slots_raw.get(k, (None, 0.0))
-                slot_detail[k] = {"value": val, "confidence": round(float(conf), 2)}
-                if val is not None:
-                    active_filters[k] = val
-                if prev_slots[k] is not None and val != prev_slots[k]:
+    for idx, word in enumerate(words, 1):
+        out = agent.observe(word) or {}
+        state = agent.tracker.state() if agent.tracker is not None else {}
+        slots_raw = state.get("slots", {})
+        slot_detail = {}
+        active_filters = {}
+        corrections = []
+        changed_slots = []
+        for k in CONFIG["slot_keys"]:
+            val, conf = slots_raw.get(k, (None, 0.0))
+            slot_detail[k] = {"value": val, "confidence": round(float(conf), 2)}
+            if val is not None:
+                active_filters[k] = val
+            if val != prev_slots[k]:
+                changed_slots.append(k)
+                if prev_slots[k] is not None:
                     corrections.append({"slot": k, "from": prev_slots[k], "to": val})
-                prev_slots[k] = val
+            prev_slots[k] = val
 
-            if active_filters:
-                candidates = len(probe_tools.search("", active_filters, k=2000))
-            else:
-                candidates = 1074
+        if active_filters:
+            candidates = len(probe_tools.search("", active_filters, k=2000))
+        else:
+            candidates = len(catalogue_by_id)
 
-            if out.get("commit") and committed_pid is None:
-                committed_pid = out["commit"]
-                committed_word = idx
+        steps.append({
+            "index": idx,
+            "word": word,
+            "slots": slot_detail,
+            "changed_slots": changed_slots,
+            "corrections": corrections,
+            "candidates": candidates,
+            "number_open": bool(state.get("number_open", False)),
+            "recent_correction": bool(state.get("recent_correction", False)),
+            "cue_pending": bool(state.get("cue_pending", False)),
+            "trailing_hedge": bool(state.get("trailing_hedge", False)),
+            "words_since_change": int(state.get("words_since_change", 0)),
+            "searches_so_far": agent_tools.searches,
+            "commit": out.get("commit"),
+        })
 
-            steps.append({
-                "index": idx,
-                "word": word,
-                "slots": slot_detail,
-                "corrections": corrections,
-                "candidates": candidates,
-                "number_open": bool(state.get("number_open", False)),
-                "recent_correction": bool(state.get("recent_correction", False)),
-                "words_since_change": int(state.get("words_since_change", 0)),
-                "searches_so_far": agent_tools.searches,
-                "commit": out.get("commit"),
-                "trace": agent.commit_traces[-1] if out.get("commit") and agent.commit_traces else None,
-            })
+    final_pid = agent.finish()
+    final_product = catalogue_by_id.get(final_pid) if final_pid else None
 
-        final_pid = agent.finish() or committed_pid
-        final_product = None
-        if final_pid:
-            # Look up full product record via counted probe_tools
-            hits = probe_tools.search(
-                final_pid,
-                {k: v for k, v in prev_slots.items() if v is not None},
-                k=10,
-            )
-            if not hits:
-                hits = probe_tools.search(final_pid, {}, k=10)
-            for h in hits:
-                if h["product_id"] == final_pid:
-                    final_product = h
-                    break
-            if final_product is None and hits:
-                final_product = hits[0]
+    # Run BaselineAgent side-by-side
+    base_tools = Tools()
+    base = BaselineAgent(base_tools)
+    base.start("demo-base")
+    for word in words:
+        base.observe(word)
+    base_pid = base.finish()
+    base_product = catalogue_by_id.get(base_pid) if base_pid else None
 
-        # Run BaselineAgent side-by-side
-        base_tools = Tools()
-        base = BaselineAgent(base_tools)
-        base.start("demo-base")
-        for word in words:
-            base.observe(word)
-        base_pid = base.finish()
-        base_product = None
-        if base_pid:
-            bhits = probe_tools.search(base_pid, {}, k=10)
-            for h in bhits:
-                if h["product_id"] == base_pid:
-                    base_product = h
-                    break
-
-        return {
-            "words": words,
-            "total_words": len(words),
-            "gate_active": bool(commit_policy.CONFIG["ENABLE_EARLY_COMMIT"]),
-            "quiet_delay": int(commit_policy.CONFIG["QUIET_DELAY"]),
-            "steps": steps,
-            "committed_word": committed_word,
-            "committed_pid": committed_pid,
-            "traces": list(agent.commit_traces),
-            "final_pid": final_pid,
-            "final_product": final_product,
-            "searches": agent_tools.searches,
-            "baseline": {
-                "final_pid": base_pid,
-                "final_product": base_product,
-                "searches": base_tools.searches,
-                "waited_words": len(words),
-            },
-        }
-    finally:
-        commit_policy.CONFIG["ENABLE_EARLY_COMMIT"] = orig_enable
-        commit_policy.CONFIG["QUIET_DELAY"] = orig_quiet
+    return {
+        "words": words,
+        "total_words": len(words),
+        "gate_active": bool(commit_policy.CONFIG["ENABLE_EARLY_COMMIT"]),
+        "quiet_delay": int(commit_policy.CONFIG["QUIET_DELAY"]),
+        "steps": steps,
+        "final_pid": final_pid,
+        "final_product": final_product,
+        "searches": agent_tools.searches,
+        "baseline_comparison": "match" if final_pid == base_pid else "differs",
+        "baseline": {
+            "final_pid": base_pid,
+            "final_product": base_product,
+            "searches": base_tools.searches,
+            "waited_words": len(words),
+        },
+    }
 
 
 class DemoHandler(BaseHTTPRequestHandler):
