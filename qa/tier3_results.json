@@ -1,0 +1,256 @@
+{
+  "browser_3_1_3_2": {
+    "cold_start_ms": 3078.2,
+    "dom_a11y": {
+      "lang": "en",
+      "title": "AgentX — Anticipatory Commerce Portal",
+      "hasViewport": true,
+      "missingIds": [],
+      "dupIds": [],
+      "headings": [
+        "H1",
+        "H2",
+        "H2",
+        "H3",
+        "H3",
+        "H2",
+        "H2",
+        "H2",
+        "H2",
+        "H2"
+      ],
+      "landmarks": {
+        "header": 1,
+        "nav": 1,
+        "main": 1,
+        "aside": 1
+      },
+      "liveRegions": [
+        "tokenStream:polite",
+        "activityFeed:polite"
+      ],
+      "tabs": [
+        {
+          "text": "Live agent",
+          "role": null,
+          "ariaSelected": null,
+          "ariaCurrent": "page"
+        },
+        {
+          "text": "Catalogue",
+          "role": null,
+          "ariaSelected": null,
+          "ariaCurrent": "false"
+        },
+        {
+          "text": "Benchmarks",
+          "role": null,
+          "ariaSelected": null,
+          "ariaCurrent": "false"
+        },
+        {
+          "text": "Robustness",
+          "role": null,
+          "ariaSelected": null,
+          "ariaCurrent": "false"
+        },
+        {
+          "text": "How it works",
+          "role": null,
+          "ariaSelected": null,
+          "ariaCurrent": "false"
+        },
+        {
+          "text": "Cost & scale",
+          "role": null,
+          "ariaSelected": null,
+          "ariaCurrent": "false"
+        }
+      ],
+      "micDisabled": false,
+      "micTitle": "Voice input via browser SpeechRecognition"
+    },
+    "interactive_missing_ax_name": [],
+    "routes": {
+      "catalogue": [
+        "view-catalogue"
+      ],
+      "benchmarks": [
+        "view-benchmarks"
+      ],
+      "robustness": [
+        "view-robustness"
+      ],
+      "how": [
+        "view-how"
+      ],
+      "cost": [
+        "view-cost"
+      ],
+      "live": [
+        "view-live"
+      ],
+      "nonexistent_hash": [
+        "view-live"
+      ]
+    },
+    "history_back_fwd": [
+      "#live",
+      "#nonexistent_hash"
+    ],
+    "correction_final_matches_agent": true,
+    "py_agent_fin": "P0296",
+    "empty_banner": "Early commit is disabled — waiting for the end of the request",
+    "bench_rows": 5,
+    "xss_state": {
+      "tokenText": "<imgsrc=xonerror=window.__xss=1><script>window.__xss=2</script>finish()"
+    },
+    "mobile_touch_issues": {
+      "smallCount": 15,
+      "sample": [
+        {
+          "tag": "A",
+          "id": "Live agent",
+          "w": 87,
+          "h": 33
+        },
+        {
+          "tag": "A",
+          "id": "Catalogue",
+          "w": 86,
+          "h": 33
+        },
+        {
+          "tag": "A",
+          "id": "Benchmarks",
+          "w": 98,
+          "h": 33
+        },
+        {
+          "tag": "A",
+          "id": "Robustness",
+          "w": 93,
+          "h": 33
+        },
+        {
+          "tag": "A",
+          "id": "How it works",
+          "w": 103,
+          "h": 33
+        },
+        {
+          "tag": "A",
+          "id": "Cost & scale",
+          "w": 97,
+          "h": 33
+        },
+        {
+          "tag": "INPUT",
+          "id": "catQuery",
+          "w": 154,
+          "h": 40
+        },
+        {
+          "tag": "SELECT",
+          "id": "catCategory",
+          "w": 154,
+          "h": 33
+        }
+      ],
+      "overflow390": false
+    },
+    "zoom_200_overflow": false,
+    "offline_error_ui": "Simulation error | Could not reach /api/simulate (Failed to fetch).",
+    "has_prefers_reduced_motion": false,
+    "wcag_contrasts": {
+      "text_on_elevated": 18.88,
+      "text_on_surface": 17.18,
+      "muted_on_elevated": 7.73,
+      "muted_on_surface": 7.03,
+      "white_on_accent": 10.69,
+      "accent_on_soft": 9.22,
+      "ok_on_okbg": 4.57,
+      "warn_on_warnbg": 4.51
+    },
+    "console_events_after_stop": [
+      {
+        "method": "Log.entryAdded",
+        "params": {
+          "entry": {
+            "source": "network",
+            "level": "error",
+            "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+            "timestamp": 1795975513272.797,
+            "url": "http://127.0.0.1:8093/api/simulate",
+            "networkRequestId": "21032.26"
+          }
+        }
+      }
+    ]
+  },
+  "server_sec_3_3_3_4": {
+    "bind_host": "127.0.0.1",
+    "get_/../agent.py": 404,
+    "get_/%2e%2e/evaluate.py": 404,
+    "get_/demo/server.py": 404,
+    "get_/..\\agent.py": 404,
+    "verb_HEAD": 501,
+    "verb_OPTIONS": 501,
+    "verb_PUT": 501,
+    "verb_DELETE": 501,
+    "verb_PATCH": 501,
+    "headers_root": {
+      "server": "BaseHTTP/0.6 Python/3.12.10",
+      "date": "Sun, 29 Nov 2026 18:05:19 GMT",
+      "content-type": "text/html; charset=utf-8",
+      "content-length": "59447"
+    },
+    "headers_api": {
+      "server": "BaseHTTP/0.6 Python/3.12.10",
+      "date": "Sun, 29 Nov 2026 18:05:19 GMT",
+      "content-type": "application/json; charset=utf-8",
+      "content-length": "131"
+    },
+    "post_text_list": [
+      200,
+      "{\"words\": [\"['black',\", \"'shoes']\"], \"total_words\": 2, \"catalogue_size\": 1074, \"gate_active\": false, \"quiet_delay\": 5, \""
+    ],
+    "post_text_num": [
+      200,
+      "{\"words\": [\"12345\"], \"total_words\": 1, \"catalogue_size\": 1074, \"gate_active\": false, \"quiet_delay\": 5, \"steps\": [{\"index"
+    ],
+    "post_text_null": [
+      200,
+      "{\"words\": [], \"total_words\": 0, \"catalogue_size\": 1074, \"gate_active\": false, \"quiet_delay\": 5, \"steps\": [], \"final_pid\""
+    ],
+    "post_text_obj": [
+      200,
+      "{\"words\": [\"{'a':\", \"1}\"], \"total_words\": 2, \"catalogue_size\": 1074, \"gate_active\": false, \"quiet_delay\": 5, \"steps\": [{"
+    ],
+    "post_lone_surrogate": [
+      null,
+      ""
+    ],
+    "post_deep_100k_json": [
+      200,
+      "{\"words\": [\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[["
+    ],
+    "post_cl_huge": [
+      null,
+      ""
+    ],
+    "post_10mb": [
+      200,
+      20973272
+    ],
+    "concurrent_during_slowloris_10s": 200,
+    "post_header_injection": [
+      null,
+      0
+    ],
+    "port_in_use": [
+      "TIMEOUT_ALLOWED_DUPLICATE_BIND",
+      "Windows SO_REUSEADDR lets a second server bind same port silently"
+    ]
+  }
+}
