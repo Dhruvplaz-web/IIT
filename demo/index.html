@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentX — Anticipatory Commerce Demo</title>
+<style>
+  :root {
+    --surface: #F4F4F5;
+    --surface-elevated: #FFFFFF;
+    --text-primary: #111111;
+    --text-muted: #52525B;
+    --accent: #002FA7;
+    --accent-soft: #E8EEFF;
+    --border: #D4D4D8;
+    --ok: #15803D;
+    --ok-bg: #DCFCE7;
+    --warn: #B45309;
+    --warn-bg: #FEF3C7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+  }
+  .container { max-width: 1120px; margin: 0 auto; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
+  .subtitle { margin: 4px 0 0; color: var(--text-muted); font-size: 14px; }
+  .card {
+    background: var(--surface-elevated);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+  button:hover { border-color: var(--text-primary); }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button.primary {
+    background: var(--accent);
+    color: #FFFFFF;
+    border-color: var(--accent);
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  .input-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  input[type="text"] {
+    flex: 1 1 360px;
+    min-width: 0;
+    padding: 12px 16px;
+    font: inherit;
+    font-size: 15px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: var(--text-primary);
+  }
+  select {
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #FFFFFF;
+    color: var(--text-primary);
+  }
+  .token-stream {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 40px;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .token {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .token.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .token.committed { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); font-weight: 700; }
+  .banner {
+    display: none;
+    padding: 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    border: 1px solid var(--ok);
+    background: var(--ok-bg);
+    color: var(--ok);
+    font-weight: 600;
+  }
+  .banner.warn {
+    border-color: var(--warn);
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+  .banner.visible { display: block; }
+  .trace-line {
+    margin-top: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .slots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .slot-chip {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    background: var(--surface);
+    min-width: 0;
+  }
+  .slot-chip.corrected {
+    animation: corrFlash 700ms ease;
+    border-color: var(--accent);
+  }
+  @keyframes corrFlash {
+    0% { background: #FEF3C7; transform: scale(1.03); }
+    100% { background: var(--surface); transform: scale(1); }
+  }
+  .slot-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+  .slot-val { font-size: 16px; font-weight: 700; margin: 4px 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .slot-old { font-size: 12px; color: var(--warn); text-decoration: line-through; margin-right: 6px; }
+  .conf-track { height: 6px; background: #E4E4E7; border-radius: 3px; overflow: hidden; }
+  .conf-fill { height: 100%; background: var(--accent); width: 0%; transition: width 160ms ease; }
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+  }
+  .metric-row:last-child { border-bottom: none; }
+  .cand-num { font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .prod-box {
+    margin-top: 16px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    font-size: 13px;
+  }
+  .status-pill {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Anticipatory Commerce — Streaming Filter &amp; Commit Demo</h1>
+      <p class="subtitle">Techfest IIT Bombay AgentX Challenge 1 · Word-by-word recovery vs full-request baseline</p>
+    </div>
+    <span id="healthBadge" class="status-pill">Loading agent config...</span>
+  </header>
+
+  <section class="card">
+    <div class="controls" aria-label="Preset shopping queries">
+      <button type="button" data-preset="plain">Preset: Plain</button>
+      <button type="button" data-preset="correction">Preset: Correction</button>
+      <button type="button" data-preset="late">Preset: Late Constraint</button>
+      <button type="button" data-preset="hindi">Preset: Hindi-English</button>
+    </div>
+    <div class="input-row">
+      <input id="queryInput" type="text" placeholder="Type a shopping request word by word..." aria-label="Shopping request">
+      <select id="gateMode" aria-label="Commit gate mode">
+        <option value="config">Active CONFIG (v0.2-safe)</option>
+        <option value="gate_on">Preview Gate ON (QUIET_DELAY=3)</option>
+      </select>
+      <button id="micBtn" type="button" title="Voice input via browser SpeechRecognition">Mic</button>
+      <button id="streamBtn" class="primary" type="button">Stream Words</button>
+    </div>
+    <div id="tokenStream" class="token-stream" aria-live="polite"></div>
+  </section>
+
+  <div id="commitBanner" class="banner" role="status">
+    <div id="bannerTitle"></div>
+    <div id="bannerTrace" class="trace-line"></div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:16px;">
+        <div>
+          <div class="slot-label">Catalogue Candidates</div>
+          <div id="candCounter" class="cand-num">1074</div>
+        </div>
+        <div style="text-align:right; font-variant-numeric:tabular-nums;">
+          <div class="slot-label">Quiet Words / Searches</div>
+          <div id="quietStats" style="font-size:18px; font-weight:700;">0 / 0</div>
+        </div>
+      </div>
+
+      <div id="slotsGrid" class="slots-grid"></div>
+      <div id="agentResult" class="prod-box">Stream a request to inspect recovered product and confidence.</div>
+    </section>
+
+    <aside class="card">
+      <h2 style="margin:0 0 12px; font-size:16px;">Baseline Comparison</h2>
+      <p style="margin:0 0 16px; font-size:13px; color:var(--text-muted);">
+        `BaselineAgent` waits until the final word, uses exact string matching only, and understands no synonyms, Hindi, or number words.
+      </p>
+      <div class="metric-row"><span>Wait time</span><strong id="baseWait">—</strong></div>
+      <div class="metric-row"><span>Searches used</span><strong id="baseSearches">—</strong></div>
+      <div class="metric-row"><span>Predicted ID</span><strong id="basePid">—</strong></div>
+      <div id="baseProd" class="prod-box">Waiting for simulation...</div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const PRESETS = {
+  plain: "I need blue Pacevo running shoes size 9 under four thousand for daily runs if you have it",
+  correction: "show me black Loomsy tee, no wait, white size L below 1.2k for daily wear",
+  late: "looking for Tanaro kurta under 1.5k for a wedding, oh and in maroon size M",
+  hindi: "mujhe Strydo kaala joggers L size saadhe teen hazaar tak chahiye"
+};
+
+const SLOT_KEYS = ["category", "colour", "size", "brand", "max_price"];
+const queryInput = document.getElementById("queryInput");
+const gateMode = document.getElementById("gateMode");
+const tokenStream = document.getElementById("tokenStream");
+const slotsGrid = document.getElementById("slotsGrid");
+const candCounter = document.getElementById("candCounter");
+const quietStats = document.getElementById("quietStats");
+const commitBanner = document.getElementById("commitBanner");
+const bannerTitle = document.getElementById("bannerTitle");
+const bannerTrace = document.getElementById("bannerTrace");
+const agentResult = document.getElementById("agentResult");
+const baseWait = document.getElementById("baseWait");
+const baseSearches = document.getElementById("baseSearches");
+const basePid = document.getElementById("basePid");
+const baseProd = document.getElementById("baseProd");
+const healthBadge = document.getElementById("healthBadge");
+const micBtn = document.getElementById("micBtn");
+
+let animTimer = null;
+
+function renderEmptySlots() {
+  slotsGrid.innerHTML = SLOT_KEYS.map(k => `
+    <div class="slot-chip" id="chip-${k}">
+      <div class="slot-label">${k}</div>
+      <div class="slot-val" id="val-${k}">—</div>
+      <div class="conf-track"><div class="conf-fill" id="bar-${k}"></div></div>
+    </div>
+  `).join("");
+}
+
+function renderStep(step, totalWords, allSteps) {
+  tokenStream.innerHTML = allSteps.map((s, idx) => {
+    let cls = "token";
+    if (s.commit) cls += " committed";
+    else if (idx + 1 === step.index) cls += " active";
+    return `<span class="${cls}">${s.word}</span>`;
+  }).join("");
+
+  candCounter.textContent = String(step.candidates);
+  quietStats.textContent = `${step.words_since_change} / ${step.searches_so_far}`;
+
+  const corrMap = {};
+  (step.corrections || []).forEach(c => { corrMap[c.slot] = c; });
+
+  SLOT_KEYS.forEach(k => {
+    const chip = document.getElementById(`chip-${k}`);
+    const valEl = document.getElementById(`val-${k}`);
+    const barEl = document.getElementById(`bar-${k}`);
+    const info = step.slots[k];
+    chip.classList.remove("corrected");
+    if (corrMap[k]) {
+      void chip.offsetWidth;
+      chip.classList.add("corrected");
+      valEl.innerHTML = `<span class="slot-old">${corrMap[k].from}</span>${info.value}`;
+    } else {
+      valEl.textContent = info.value !== null ? String(info.value) : "—";
+    }
+    barEl.style.width = `${Math.round((info.confidence || 0) * 100)}%`;
+  });
+}
+
+async function runSimulation(animate) {
+  if (animTimer) { clearInterval(animTimer); animTimer = null; }
+  const text = queryInput.value.trim();
+  if (!text) {
+    renderEmptySlots();
+    tokenStream.innerHTML = "";
+    candCounter.textContent = "1074";
+    commitBanner.classList.remove("visible");
+    return;
+  }
+  const resp = await fetch("/api/simulate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, gate_mode: gateMode.value })
+  });
+  const data = await resp.json();
+  if (!data.steps || !data.steps.length) return;
+
+  commitBanner.classList.remove("visible", "warn");
+  const showFinal = () => {
+    if (data.committed_pid) {
+      commitBanner.classList.add("visible");
+      bannerTitle.textContent = `COMMITTED ${data.committed_pid} at word ${data.committed_word} of ${data.total_words}`;
+      bannerTrace.textContent = (data.traces && data.traces[0]) || "";
+    } else {
+      commitBanner.classList.add("visible", "warn");
+      bannerTitle.textContent = `HELD UNTIL FINISH (word ${data.total_words} of ${data.total_words}) — Safe verification`;
+      bannerTrace.textContent = `gate_active=${data.gate_active} | searches=${data.searches} | final=${data.final_pid || "None"}`;
+    }
+    if (data.final_product) {
+      const p = data.final_product;
+      agentResult.innerHTML = `<strong>Our Agent:</strong> ${p.product_id} — ${p.title} (₹${p.price}, size ${p.size || "N/A"}, searches: ${data.searches})`;
+    } else {
+      agentResult.textContent = `Our Agent returned: ${data.final_pid || "None"} (searches: ${data.searches})`;
+    }
+    baseWait.textContent = `${data.baseline.waited_words} / ${data.total_words} words`;
+    baseSearches.textContent = String(data.baseline.searches);
+    basePid.textContent = data.baseline.final_pid || "None";
+    if (data.baseline.final_product) {
+      const bp = data.baseline.final_product;
+      baseProd.innerHTML = `<strong>Baseline:</strong> ${bp.product_id} — ${bp.title} (₹${bp.price}, size ${bp.size || "N/A"})`;
+    } else {
+      baseProd.textContent = "Baseline failed to find an exact product match.";
+    }
+  };
+
+  if (!animate) {
+    renderStep(data.steps[data.steps.length - 1], data.total_words, data.steps);
+    showFinal();
+    return;
+  }
+
+  let i = 0;
+  renderEmptySlots();
+  animTimer = setInterval(() => {
+    renderStep(data.steps[i], data.total_words, data.steps);
+    if (data.steps[i].commit) {
+      commitBanner.classList.add("visible");
+      bannerTitle.textContent = `COMMITTED ${data.steps[i].commit} at word ${data.steps[i].index} of ${data.total_words}`;
+      bannerTrace.textContent = data.steps[i].trace || "";
+    }
+    i += 1;
+    if (i >= data.steps.length) {
+      clearInterval(animTimer);
+      animTimer = null;
+      showFinal();
+    }
+  }, 240);
+}
+
+document.querySelectorAll("[data-preset]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    queryInput.value = PRESETS[btn.dataset.preset];
+    runSimulation(true);
+  });
+});
+
+document.getElementById("streamBtn").addEventListener("click", () => runSimulation(true));
+queryInput.addEventListener("input", () => runSimulation(false));
+gateMode.addEventListener("change", () => runSimulation(false));
+
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRec) {
+  micBtn.disabled = true;
+  micBtn.title = "SpeechRecognition not supported in this browser";
+} else {
+  const rec = new SpeechRec();
+  rec.lang = "en-IN";
+  rec.interimResults = true;
+  rec.onresult = (e) => {
+    const transcript = Array.from(e.results).map(r => r[0].transcript).join(" ");
+    queryInput.value = transcript;
+    runSimulation(false);
+  };
+  micBtn.addEventListener("click", () => rec.start());
+}
+
+fetch("/api/health").then(r => r.json()).then(h => {
+  healthBadge.textContent = `Gate=${h.enable_early_commit ? "ON" : "SAFE OFF"} · Quiet=${h.quiet_delay} · Priors=${h.use_priors}`;
+}).catch(() => {
+  healthBadge.textContent = "Server offline";
+});
+
+renderEmptySlots();
+</script>
+</body>
+</html>
