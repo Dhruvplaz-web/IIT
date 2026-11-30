@@ -176,6 +176,37 @@ def test_no_runtime_import_of_roadmap() -> None:
     assert "improvements_roadmap" not in sys.modules
 
 
+def test_parser_regression_bugs() -> None:
+    from parsing import Tracker
+
+    # 1. Early size-cue return resets open number ("one ... size 7 ... 1899" -> 1899, not 1900)
+    t1 = Tracker()
+    for w in ["need", "one", "black", "running", "shoes", "size", "7", "1899", "budget"]:
+        t1.update(w)
+    s1 = t1.finalize()["slots"]
+    assert s1["size"][0] == "7", f"expected size 7, got {s1['size']}"
+    assert s1["max_price"][0] == 1899, f"expected max_price 1899, got {s1['max_price']}"
+
+    # 2. Letter size match clears size_cue_ttl so trailing number does not clobber size
+    t2 = Tracker()
+    for w in ["yellow", "tshirt", "size", "L", "saat", "sau", "se", "kam"]:
+        t2.update(w)
+    s2 = t2.finalize()["slots"]
+    assert s2["size"][0] == "L", f"expected size L, got {s2['size']}"
+    assert s2["max_price"][0] == 700, f"expected max_price 700, got {s2['max_price']}"
+
+    # 3. Huge >308-digit integer never raises OverflowError or wipes existing slots
+    agent = Agent(Tools())
+    agent.start("huge-digits")
+    for w in ["black", "running", "shoes", "9" * 400]:
+        out = agent.observe(w)
+        assert isinstance(out, dict)
+    pid = agent.finish()
+    assert isinstance(pid, str) and pid.startswith("P")
+    assert agent.tracker.state()["slots"]["colour"][0] == "black"
+    assert agent.tracker.state()["slots"]["category"][0] == "running shoes"
+
+
 def main() -> int:
     tests = [
         test_observe_never_raises,
@@ -184,6 +215,7 @@ def main() -> int:
         test_no_state_leak_and_determinism,
         test_category_fallback_never_none,
         test_no_runtime_import_of_roadmap,
+        test_parser_regression_bugs,
     ]
     for fn in tests:
         fn()

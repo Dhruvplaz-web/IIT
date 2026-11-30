@@ -3,6 +3,7 @@
 Python 3.9 compatible, standard library only. Never reads dev.jsonl or test data.
 """
 from difflib import SequenceMatcher
+import math
 import re
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -23,6 +24,7 @@ CONFIG = {
     "conf_size_bare": 0.85,
     "conf_fuzzy": 0.7,
     "min_plausible_price": 50,
+    "max_number_digits": 12,
     "non_size_followers": {
         "year", "years", "yr", "yrs", "month", "months", "day", "days",
         "pair", "pairs", "piece", "pieces", "item", "items", "people", "times",
@@ -304,6 +306,7 @@ class Tracker:
             self.price_cue_ttl = 0
         if slot == "size":
             self._last_size_end_idx = end_idx
+            self.size_cue_ttl = 0
         self._last_token_revisable = True
         return True
 
@@ -340,6 +343,8 @@ class Tracker:
     def _current_number_value(self) -> int:
         val = self._num_total + self._num_current
         if self._num_prefix_mod != 0.0 and self._num_current == 0.0 and self._num_total == 0.0:
+            return 0
+        if not math.isfinite(val):
             return 0
         return int(round(val))
 
@@ -519,6 +524,7 @@ class Tracker:
             changed |= self._set_slot(
                 "size", _NUMERIC_SIZES[tok], CONFIG["conf_exact"], idx, n, force=True
             )
+            self._reset_number()
             self.size_cue_ttl = 0
             return changed
 
@@ -530,6 +536,7 @@ class Tracker:
                 changed |= self._set_slot(
                     "size", _NUMERIC_SIZES[str(int_val)], CONFIG["conf_exact"], idx, n, force=True
                 )
+                self._reset_number()
                 self.size_cue_ttl = 0
                 return changed
 
@@ -565,6 +572,8 @@ class Tracker:
         # Case A: "1.5k", "0.8k", "2k"
         m_k = _DIGIT_K_RE.match(tok)
         if m_k:
+            if len(m_k.group(1).split(".", 1)[0]) > int(CONFIG["max_number_digits"]):
+                return False
             if self._num_start_idx is None:
                 self._num_start_idx = idx
                 self._num_has_price_cue = self.price_cue_ttl > 0
@@ -576,7 +585,12 @@ class Tracker:
 
         # Case B: plain digits "1500", "700", "15", "1.5", "8"
         if _DIGIT_RE.match(tok):
+            int_part = tok.split(".", 1)[0]
+            if len(int_part) > int(CONFIG["max_number_digits"]):
+                return False
             val = float(tok)
+            if not math.isfinite(val):
+                return False
             if self._num_start_idx is None:
                 self._num_start_idx = idx
                 self._num_has_price_cue = self.price_cue_ttl > 0
