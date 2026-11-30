@@ -7,7 +7,9 @@ Python 3.9 compatible, standard library only.
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
+import socket
 import sys
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
@@ -23,6 +25,8 @@ from evaluate import BaselineAgent, Tools  # noqa: E402
 CONFIG = {
     "host": "127.0.0.1",
     "port": 8080,
+    "max_body_bytes": 65536,
+    "max_text_chars": 2000,
     "html_path": ROOT / "demo" / "index.html",
     "static_facts_path": ROOT / "demo" / "static_facts.json",
     "slot_keys": ("category", "colour", "size", "brand", "max_price"),
@@ -305,6 +309,29 @@ def simulate_request(text: str, gate_mode: str = "config") -> Dict[str, object]:
     }
 
 
+class _DemoHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self) -> None:
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def _has_lone_surrogate(obj) -> bool:
+    if isinstance(obj, str):
+        try:
+            obj.encode("utf-8")
+            return False
+        except UnicodeEncodeError:
+            return True
+    if isinstance(obj, dict):
+        return any(_has_lone_surrogate(k) or _has_lone_surrogate(v) for k, v in obj.items())
+    if isinstance(obj, list):
+        return any(_has_lone_surrogate(v) for v in obj)
+    return False
+
+
 class DemoHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         _ = (format, args)
@@ -313,6 +340,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -324,6 +352,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             html = CONFIG["html_path"].read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(html)))
             self.end_headers()
             self.wfile.write(html)
@@ -364,17 +393,33 @@ class DemoHandler(BaseHTTPRequestHandler):
         if length < 0:
             self._send_json(400, {"error": "invalid content-length"})
             return
+        max_bytes = int(CONFIG["max_body_bytes"])
+        if length > max_bytes:
+            self._send_json(413, {"error": f"request body exceeds {max_bytes} bytes"})
+            return
         raw = self.rfile.read(length) if length > 0 else b"{}"
         try:
-            req = json.loads(raw.decode("utf-8"))
-        except ValueError:
-            self._send_json(400, {"error": "invalid json"})
+            text_body = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            self._send_json(400, {"error": "request body must be valid utf-8"})
+            return
+        try:
+            req = json.loads(text_body)
+        except (ValueError, RecursionError):
+            self._send_json(400, {"error": "invalid or too deeply nested json"})
             return
         if not isinstance(req, dict):
             self._send_json(400, {"error": "json body must be an object"})
             return
+        if _has_lone_surrogate(req):
+            self._send_json(400, {"error": "invalid unicode surrogate in json"})
+            return
         raw_text = req.get("text", "")
         text = "" if raw_text is None else str(raw_text)
+        max_chars = int(CONFIG["max_text_chars"])
+        if len(text) > max_chars:
+            self._send_json(400, {"error": f"request text exceeds {max_chars} character limit"})
+            return
         raw_mode = req.get("gate_mode", "config")
         gate_mode = "config" if raw_mode is None else str(raw_mode)
         result = simulate_request(text, gate_mode=gate_mode)
@@ -386,7 +431,14 @@ def main() -> None:
     ap.add_argument("--host", default=CONFIG["host"])
     ap.add_argument("--port", type=int, default=CONFIG["port"])
     args = ap.parse_args()
-    server = ThreadingHTTPServer((args.host, args.port), DemoHandler)
+    try:
+        server = _DemoHTTPServer((args.host, args.port), DemoHandler)
+    except OSError as exc:
+        print(
+            f"Error: port {args.port} on {args.host} is already in use or cannot be bound ({exc}).",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
     print(f"Serving demo on http://{args.host}:{args.port}")
     try:
         server.serve_forever()

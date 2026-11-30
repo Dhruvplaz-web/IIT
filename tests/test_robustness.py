@@ -297,6 +297,44 @@ def test_decide_risk_veto_blocks_search() -> None:
         commit_policy.CONFIG.update(saved)
 
 
+def test_demo_server_hardening() -> None:
+    import http.client
+    import threading
+    from demo.server import DemoHandler, _DemoHTTPServer
+
+    server = _DemoHTTPServer(("127.0.0.1", 0), DemoHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        def post(raw: bytes) -> int:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            conn.request("POST", "/api/simulate", body=raw, headers={"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            resp.read()
+            conn.close()
+            return resp.status
+
+        assert post(b'{"text": "black running shoes"}') == 200
+        assert post(b"x" * 70000) == 413
+        assert post(b'{"text": "\xff"}') == 400
+        assert post(b'{"text": "\\ud800"}') == 400
+        assert post((b"[" * 2500) + (b"]" * 2500)) == 400
+        assert post(('{"text": "' + ("a" * 2001) + '"}').encode("utf-8")) == 400
+
+        # Duplicate bind on active port must fail rather than silently stealing
+        failed = False
+        try:
+            dup = _DemoHTTPServer(("127.0.0.1", port), DemoHandler)
+            dup.server_close()
+        except OSError:
+            failed = True
+        assert failed, "duplicate bind on occupied port unexpectedly succeeded"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def main() -> int:
     tests = [
         test_observe_never_raises,
@@ -309,6 +347,7 @@ def main() -> int:
         test_100k_filler_stream_latency,
         test_cached_search_keys_query_and_filters,
         test_decide_risk_veto_blocks_search,
+        test_demo_server_hardening,
     ]
     for fn in tests:
         fn()
