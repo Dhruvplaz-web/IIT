@@ -8,11 +8,10 @@ from typing import Dict, List, Optional, Set, Tuple
 import lexicon
 
 CONFIG: Dict[str, object] = {
-    # Phase 3 mechanical selection: no config achieved 0 wrong commits on both
-    # tune (synth+even dev) and val (odd dev), so early commit is disabled.
-    "ENABLE_EARLY_COMMIT": False,
-    "QUIET_DELAY": 5,
-    "MIN_SLOTS_FILLED": 3,
+    # Candidate early-commit configuration (exp/early-on).
+    "ENABLE_EARLY_COMMIT": True,
+    "QUIET_DELAY": 1,
+    "MIN_SLOTS_FILLED": 2,
     "MAX_SEARCHES": 3,
     "MAX_WASTED_SEARCHES_PER_REQUEST": 2,
     "MAX_COMMITS_PER_REQUEST": 1,
@@ -21,7 +20,7 @@ CONFIG: Dict[str, object] = {
     "MIN_CONFIDENCE": 0.85,
     "USE_RISK_MODEL": False,
     "RISK_VETO_THRESHOLD": 0.50,
-    "BLOCK_MARKER_PREFIX": False,
+    "BLOCK_MARKER_PREFIX": True,
     "BLOCK_OPEN_CLAUSE_TAIL": False,
     "BLOCK_CONDITIONAL_TAIL": False,
     "CONDITIONAL_TAILS": (("if", "you"), ("if", "u"), ("in", "case")),
