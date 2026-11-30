@@ -47,22 +47,28 @@
       "source": "results/early/final_eval.csv"
     },
     "unseen": {
-      "mean_ms_per_word": 0.02,
-      "p95_ms_per_word": 0.03,
+      "mean_ms_per_word": 0.01,
+      "p95_ms_per_word": 0.02,
       "searches": 1.00,
       "before_score": 35.5,
       "before_accuracy": 0.900,
       "before_searches": 1.25,
+      "used_for_tuning": true,
+      "provenance": "used during development",
       "kind": "measured",
       "source": "results/early/final_eval.csv"
     },
     "holdout": {
       "mean_ms_per_word": 0.01,
       "p95_ms_per_word": 0.02,
+      "score": 39.0,
+      "accuracy": 0.980,
       "searches": 1.11,
       "before_score": 37.2,
       "before_accuracy": 0.940,
       "before_searches": 1.19,
+      "used_for_tuning": true,
+      "provenance": "used to guide parser fixes, no longer an independent estimate",
       "kind": "measured",
       "source": "results/early/final_eval.csv"
     }

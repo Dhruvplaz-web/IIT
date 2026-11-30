@@ -1,4 +1,4 @@
-# 3-Minute Demo Video Script — Anticipatory Commerce Portal (`v1.0.1`)
+# 3-Minute Demo Video Script — Anticipatory Commerce Portal
 
 ## Launch & Pre-Flight Checklist
 - **Launch command:** `cd ps1-anticipatory-commerce` -> `python demo/server.py --port 8080`
@@ -22,14 +22,14 @@
 - Switch to **Catalogue** (`#catalogue`), filter by category/colour, open a SKU card, and click **Try as request** to jump back to `#live` and replay a realistic streaming query.
 
 **1:30–1:55 (25s) | Robustness View (`#robustness`)**
-- Open **Robustness** (`#robustness`) on **`holdout (untuned, n=100)`**: show **100.0% accuracy across all 6 tags** (`plain`, `code_mixed`, `late_constraint`, `correction`, `negation`, `typo`) after our Phase 4 fixes (hyphenated sizes like `extra-large`, extended negations like `skip`, and Damerau-Levenshtein typo recovery with zero false positives).
+- Open **Robustness** (`#robustness`) on **`holdout (used to guide fixes, n=100)`**: show **100.0%** on `plain`, `code_mixed`, `late_constraint`, `correction`, `negation`, and `80.0%` on `typo` (tightened to `dl_min_ratio=0.83, len>=5` for `0` catalogue false positives).
 
 **1:55–2:25 (30s) | Benchmarks View (`#benchmarks`)**
-- Switch to **Benchmarks** (`#benchmarks`): compare starter `BaselineAgent` (`dev` `20.0`, `52.7%`, `1.53s`) vs **`v1.0.1`**:
-  - `dev` (`300`): **`40.0`**, **`100.0%`**, `0` wrong, `1.00` search/req (`validate` odd `dev`: `40.0`, `100.0%`).
-  - `unseen` (`220`): **`40.0`**, **`100.0%`**, `0` wrong, `1.00` search/req.
-  - `holdout` (`100`, untuned): **`39.8`**, **`100.0%`**, `0` wrong, `1.11` searches/req (`+2.56` vs `v1.0-safe`).
+- Switch to **Benchmarks** (`#benchmarks`): compare starter `BaselineAgent` (`dev` `20.0`, `52.7%`, `1.53s`) against SAFE OFF:
+  - `dev` (`300`, used in dev): **`40.0`**, **`100.0%`**, `0` wrong, `1.00` search/req (`validate` odd `dev`: `40.0`, `100.0%`).
+  - `unseen` (`220`, used in dev): **`40.0`**, **`100.0%`**, `0` wrong, `1.00` search/req.
+  - `holdout` (`100`, used to guide parser fixes, not independent): **`39.0`**, **`98.0%`**, `0` wrong, `1.11` searches/req (`+1.76` vs `v1.0-safe`).
 
 **2:25–3:00 (35s) | How It Works, Cost & Acceptance Discipline (`#how` -> `#cost`)**
 - Show **How it works** (`#how`) and **Cost & scale** (`#cost`): **`0.01 ms/word`** (`p95 0.02 ms` on `dev`), `0 LLM / 0 GPU`, stdlib Python 3.9+, `1,074` SKUs, `2,542` offline priors.
-- Close on our quantitative gate check: our best early-commit candidate gained `+3.01` on pooled validation+held-out (`95% CI [+2.05, +3.90]`, `0.64%` wrong), **but** raised search load (`1.304` vs `1.023 + 0.25` budget ceiling), so `ENABLE_EARLY_COMMIT` stays `False` — guaranteeing zero wrong commits with 100% accuracy across all four sets.
+- Close on our quantitative gate check: our best early-commit candidate gained `+3.01` on pooled validation+held-out (`95% CI [+2.05, +3.89]`, `0.64%` wrong, `1.306` searches/req), gated strictly by the R3 independent locked check.

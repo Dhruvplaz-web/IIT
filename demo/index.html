@@ -619,14 +619,14 @@
         <div class="compare-head">
           <div>
             <h2>Per-Tag Robustness Breakdown</h2>
-            <p class="subtitle">Tag accuracy and score from <code>/api/metrics</code>. Default shows the untuned held-out set.</p>
+            <p class="subtitle">Tag accuracy and score from <code>/api/metrics</code>. Default shows <code>holdout</code> (used to guide parser fixes, no longer an independent estimate).</p>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <label for="robustnessSet" style="font-size:12px; font-weight:600; color:var(--text-muted);">Dataset</label>
             <select id="robustnessSet">
-              <option value="holdout" selected>holdout (untuned, n=100)</option>
-              <option value="unseen">unseen (n=220)</option>
-              <option value="dev">dev (n=300)</option>
+              <option value="holdout" selected>holdout (used to guide fixes, n=100)</option>
+              <option value="unseen">unseen (used in dev, n=220)</option>
+              <option value="dev">dev (used in dev, n=300)</option>
             </select>
           </div>
         </div>
@@ -1204,10 +1204,10 @@ function renderBenchmarks(metrics) {
     const s = setsByName[name];
     if (s) {
       rows.push({
-        label: `v1.0-safe (${s.name})`,
+        label: `Current (${s.name})`,
         sub: s.file,
-        status: s.used_for_tuning ? "used during development" : "untuned check",
-        warn: !s.used_for_tuning,
+        status: "used during development",
+        warn: false,
         n: s.n,
         score: s.score,
         accuracy: s.accuracy,
@@ -1218,7 +1218,7 @@ function renderBenchmarks(metrics) {
   });
   if (sf.synth) {
     rows.push({
-      label: "v1.0-safe (synth)",
+      label: "Current (synth)",
       sub: sf.synth.file,
       status: "used during development",
       warn: false,
@@ -1232,9 +1232,9 @@ function renderBenchmarks(metrics) {
   if (setsByName.holdout) {
     const h = setsByName.holdout;
     rows.push({
-      label: `v1.0-safe (${h.name})`,
+      label: `Current (${h.name})`,
       sub: h.file,
-      status: "untuned check",
+      status: "used to guide parser fixes, not independent",
       warn: true,
       n: h.n,
       score: h.score,
@@ -1321,7 +1321,9 @@ function renderRobustness(metrics) {
       weakest = e;
     }
   });
-  const prov = ds.used_for_tuning ? "used during development" : "untuned check";
+  const prov = ds.name === "holdout"
+    ? "used to guide parser fixes, no longer an independent estimate"
+    : "used during development";
   robustnessSummary.textContent = weakest.accuracy < 1.0
     ? `Weakest tag on ${ds.name} (${prov}): ${weakest.tag} at ${(weakest.accuracy * 100).toFixed(1)}% accuracy (n=${weakest.n}, score ${weakest.score.toFixed(1)}, measured).`
     : `Weakest tag on ${ds.name} (${prov}): all evaluated tags tie at 100.0% accuracy (score ${weakest.score.toFixed(1)}, measured).`;

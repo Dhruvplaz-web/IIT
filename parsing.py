@@ -30,8 +30,8 @@ CONFIG = {
     "ENABLE_EXTENDED_NEGATION": True,
     "extended_negation_phrases": ("skip", "without", "avoid"),
     "ENABLE_DAMERAU_FUZZY": True,
-    "dl_fuzzy_min_len": 4,
-    "dl_min_ratio": 0.80,
+    "dl_fuzzy_min_len": 5,
+    "dl_min_ratio": 0.83,
     "dl_margin": 0.05,
     "non_size_followers": {
         "year", "years", "yr", "yrs", "month", "months", "day", "days",

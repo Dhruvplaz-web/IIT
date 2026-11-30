@@ -33,7 +33,7 @@ CONFIG = {
     "metric_logs": (
         ("dev", "results/dev_log.jsonl", True),
         ("unseen", "results/unseen_log.jsonl", True),
-        ("holdout", "results/holdout_log.jsonl", False),
+        ("holdout", "results/holdout_log.jsonl", True),
     ),
 }
 

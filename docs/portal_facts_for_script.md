@@ -30,9 +30,9 @@ All outputs below were captured verbatim from live `demo/server.py` `simulate_re
 - **Slots that changed:** `w2(Strydo) brand:None->Strydo`, `w3(kaala) colour:None->black`, `w4(joggers) category:None->track pants`, `w5(large) size:None->L`, `w11(andar) max_price:None->3500`
 - **Candidate trail:** `1:1074 -> 2:106 -> 3:16 -> 4:9 -> 5:2 -> 6:2 -> 7:2 -> 8:2 -> 9:2 -> 10:2 -> 11:2 -> 12:2 -> finish():2`
 
-## 5. Benchmark Snapshot (`results/early/final_eval.csv`)
-- `dev` (`300`): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.01 ms/word`)
-- `validate` (`dev_odd`, `150`): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.01 ms/word`)
-- `unseen` (`220`): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.02 ms/word`)
-- `holdout` (`100`, untuned): `39.8` (`100.0%` acc, `+2.56` vs `v1.0-safe` `37.2`, `0` wrong, `1.11` searches/req, `0.01 ms/word`)
-- `synth` (`1,800`): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.01 ms/word`)
+## 5. Benchmark Snapshot (`results/early/final_eval.csv`, SAFE OFF after `R1a` Tightening)
+- `dev` (`300`, used during dev): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.01 ms/word`)
+- `validate` (`dev_odd`, `150`, used during dev): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.01 ms/word`)
+- `unseen` (`220`, used during dev): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.01 ms/word`)
+- `holdout` (`100`, used to guide parser fixes, not independent): `39.0` (`98.0%` acc, `+1.76` vs `v1.0-safe` `37.2`, `0` wrong, `1.11` searches/req, `0.01 ms/word`)
+- `synth` (`1,800`, used during dev): `40.0` (`100.0%` acc, `0` wrong, `1.00` search/req, `0.02 ms/word`)

@@ -10,14 +10,15 @@ A zero-dependency, Python 3.9+ standard-library streaming shopping agent that re
 | `v1.0-safe` | `dev.jsonl` (300) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.05 / 0.03 ms/word |
 | `v1.0-safe` | `data/synth.jsonl` (1,800) | 39.8 | 0.994 | 0 | 0.0% | 1.00 | 0.07 / 0.79 ms/word |
 | `v1.0-safe` | `data/unseen.jsonl` (220) | 40.0 | 1.000 | 0 | 0.0% | 1.00 | 0.06 / 0.03 ms/word |
-| `v1.0-safe` (held-out) | `data/holdout.jsonl` (100) | 37.2 | 0.940 | 0 | 0.0% | 1.19 | 0.14 / 1.16 ms/word |
-| **`v1.0.1` (final)** | `dev.jsonl` (300) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.01 / 0.02 ms/word** |
-| **`v1.0.1` (final)** | `validate` (`dev_odd`, 150) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.01 / 0.02 ms/word** |
-| **`v1.0.1` (final)** | `data/unseen.jsonl` (220) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.02 / 0.03 ms/word** |
-| **`v1.0.1` (final)** | `data/synth.jsonl` (1,800) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.01 / 0.02 ms/word** |
-| **`v1.0.1` (final)** | `data/holdout.jsonl` (100) | **39.8** | **1.000** | **0** | 0.0% | **1.11** | **0.01 / 0.02 ms/word** |
+| `v1.0-safe` (initial holdout snapshot) | `data/holdout.jsonl` (100) | 37.2 | 0.940 | 0 | 0.0% | 1.19 | 0.14 / 1.16 ms/word |
+| **Current (`dev`, used in dev)** | `dev.jsonl` (300) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.02 / 0.04 ms/word** |
+| **Current (`validate`, odd `dev`)** | `dev.jsonl` (odd 150) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.01 / 0.03 ms/word** |
+| **Current (`unseen`, used in dev)** | `data/unseen.jsonl` (220) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.01 / 0.02 ms/word** |
+| **Current (`synth`, used in dev)** | `data/synth.jsonl` (1,800) | **40.0** | **1.000** | **0** | 0.0% | **1.00** | **0.02 / 0.03 ms/word** |
+| **Current (`holdout`, guided parser fixes)** | `data/holdout.jsonl` (100) | **39.0** | **0.980** | **0** | 0.0% | **1.11** | **0.01 / 0.02 ms/word** |
+| Same generator, new `seed=4242` (not independent) | temp `300` (`fallback-off-portal` `34.8`/`0.880` vs new) | **37.9** | **0.953** | **0** | 0.0% | **1.11** | **0.03 / 0.06 ms/word** |
 
-> **Early-Commit Acceptance Note:** In Phase 5 (`tools/bootstrap_ci.py`), the best early-commit candidate (`QUIET_DELAY=1, MIN_SLOTS_FILLED=2, MAX_SEARCHES=3, BLOCK_MARKER_PREFIX=True`) gained `+3.01` over `v1.0.1` OFF on pooled `validate + unseen + holdout` (`95% CI [+2.05, +3.90]`, wrong rate `0.64%`), **but** raised searches/request by `+0.281` (`1.304` vs `OFF 1.023 + 0.25` budget ceiling). Per the single-shot acceptance rule, `ENABLE_EARLY_COMMIT` stays `False` and the Phase 1 + Phase 4 improvements ship (`+2.56` on `holdout`, `95% CI [+0.86, +4.56]`).
+> **Provenance & Early-Commit Note:** `dev.jsonl`, `data/synth.jsonl`, and `data/unseen.jsonl` were *used during development*, and `data/holdout.jsonl` was *used to guide parser fixes, no longer an independent estimate* (zero FPs verified across all 4 request sets and all 304 `catalogue.csv` title/description words after tightening `dl_min_ratio=0.83, dl_fuzzy_min_len=5`). See `DECISIONS.md` / `RESULTS.md` for Phase 5 / R2 re-decision details.
 
 ## Architecture
 

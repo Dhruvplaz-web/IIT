@@ -350,12 +350,11 @@ def test_phase4_language_classes_and_no_fp() -> None:
         t2.update(w)
     assert t2.finalize()["slots"]["colour"][0] == "navy"
 
-    # Damerau transposition & 4-letter typo resolve cleanly while common words do not FP
-    assert _fuzzy_lookup("wihte")[:2] == ("colour", "white")
-    assert _fuzzy_lookup("blak")[:2] == ("colour", "black")
+    # Damerau transposition (len >= 6, score >= 0.83) resolves cleanly while common/catalogue words do not FP
     assert _fuzzy_lookup("jacekt")[:2] == ("category", "jackets")
-    assert _fuzzy_lookup("pick") is None
-    assert _fuzzy_lookup("wala") is None
+    assert _fuzzy_lookup("loomys")[:2] == ("brand", "Loomsy")
+    for non_match in ("pick", "wala", "holds", "hood", "park", "pulse", "side"):
+        assert _fuzzy_lookup(non_match) is None, f"unexpected fuzzy match on {non_match}"
 
 
 def main() -> int:
