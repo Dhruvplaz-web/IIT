@@ -5,7 +5,7 @@ Collect the following in **one** Google Drive folder before the Round 1 deadline
 1. **`ABSTRACT.md`** (`394` words, `<= 500` word limit): Impact, latency/cost (cost estimate clearly marked), innovation, and build summary.
 2. **`NOTES.md`** (1-page architecture note): Streaming pipeline, confidence/commit separation, acceptance check outcome, runtime compliance.
 3. **`RESULTS.md` & `dev_log.jsonl`**: Public dev-set output from `evaluate.py --agent agent.py --log results/dev_log.jsonl`, plus `validate`, `unseen`/`synth` (*used during development*), and `holdout` (*used to guide parser fixes, not independent*) summaries (`results/early/final_eval.csv`).
-4. **`LINKS.txt`**: GitHub repository URL (`https://github.com/Dhruvplaz-web/IIT`, branch `main` after merging `release/final`, tag `v1.0.1`) and demo video link.
+4. **`LINKS.txt`**: GitHub repository URL (`https://github.com/Dhruvplaz-web/IIT`, branch `main` after merging `release/final2`, tag `v1.0.2`) and demo video link.
 5. **`agentx_challenge1_demo.mp4`** (`<= 3:00` runtime): Screen recording following `VIDEO_SCRIPT.md` with `python demo/server.py --port 8080`.
 
 ## 2. Exact Commands to Regenerate Results (Windows / Linux / macOS)
@@ -24,6 +24,6 @@ python evaluate.py --agent agent.py --data data/holdout.jsonl --no-baseline --lo
 
 ## 3. Manual Pre-Submission Steps Remaining
 - [ ] Run live browser walkthrough on `http://127.0.0.1:8080` (`python demo/server.py --port 8080`).
-- [ ] Merge `release/final` into `main` cleanly and push `main` + tags.
+- [ ] Merge `release/final2` into `main` cleanly and push `main` + tags.
 - [ ] Record `agentx_challenge1_demo.mp4` (`<= 3:00`) following `VIDEO_SCRIPT.md`, upload it to Google Drive, and fill `submission_package/LINKS.txt`.
 - [ ] Set Google Drive folder sharing to **"Anyone with the link can view"** and have **only the Team Leader** submit the Drive folder link on the Techfest portal before **30 Nov 2026, 11:59 PM IST**.
