@@ -57,6 +57,7 @@ class Agent:
         self.searches_used: int = 0
         self.last_searched_key: Optional[FrozenSet[Tuple[str, object]]] = None
         self.committed_id: Optional[str] = None
+        self._committed_filters: Optional[Dict[str, object]] = None
         self.correction_since_commit: bool = False
         self.safe_disable_early_commit: bool = False
         self.commit_traces: List[str] = []
@@ -72,6 +73,7 @@ class Agent:
         self.search_cache = {}
         self.last_searched_key = None
         self.committed_id = None
+        self._committed_filters = None
         self.correction_since_commit = False
         self.safe_disable_early_commit = False
         self.commit_traces = []
@@ -169,6 +171,9 @@ class Agent:
                     )
                     if allow_commit:
                         self.committed_id = pid
+                        self._committed_filters = {
+                            k: v for k, v in filters.items() if v is not None
+                        }
                         self.correction_since_commit = False
                         trace = (
                             f"commit req={self.request_id} word={pos} pid={pid} "
@@ -203,6 +208,13 @@ class Agent:
             active_items = []
 
         filters: Dict[str, object] = {k: v for k, v, _c in active_items}
+
+        if (
+            self.committed_id is not None
+            and not self.correction_since_commit
+            and self._committed_filters == filters
+        ):
+            return self.committed_id
 
         hits = self._cached_search(query, filters)
         if hits:
