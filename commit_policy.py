@@ -135,9 +135,18 @@ def decide(state: dict, position: int, searches_used: int) -> str:
     if min_conf < float(CONFIG["MIN_CONFIDENCE"]):
         return "wait"
 
+    # Pre-search vetoes: never trigger a speculative search on a risk-vetoed prefix.
+    if CONFIG["USE_RISK_MODEL"]:
+        risk_prob = state.get("risk_prob")
+        if risk_prob is not None and float(risk_prob) >= float(CONFIG["RISK_VETO_THRESHOLD"]):
+            return "wait"
+
     cached_hits = state.get("cached_hits")
     max_wasted = int(CONFIG["MAX_WASTED_SEARCHES_PER_REQUEST"])
     max_total_searches = min(int(CONFIG["MAX_SEARCHES"]), 1 + max_wasted)
+    if searches_used >= max_total_searches:
+        return "wait"
+
     if cached_hits is None:
         # Stop early searches once the wasted-search budget is spent; finish()
         # still performs the final check if needed.
@@ -157,15 +166,5 @@ def decide(state: dict, position: int, searches_used: int) -> str:
     # (e) Product matches every active slot
     if not product_consistent_with_slots(cached_hits[0], slots):
         return "wait"
-
-    # (f) Within search budget
-    if searches_used >= max_total_searches:
-        return "wait"
-
-    # Optional learned risk-model veto (Phase 4)
-    if CONFIG["USE_RISK_MODEL"]:
-        risk_prob = state.get("risk_prob")
-        if risk_prob is not None and float(risk_prob) >= float(CONFIG["RISK_VETO_THRESHOLD"]):
-            return "wait"
 
     return "commit"

@@ -254,6 +254,49 @@ def test_cached_search_keys_query_and_filters() -> None:
     assert len(t.calls) == 2
 
 
+def test_decide_risk_veto_blocks_search() -> None:
+    import commit_policy
+
+    saved = dict(commit_policy.CONFIG)
+    try:
+        commit_policy.CONFIG["ENABLE_EARLY_COMMIT"] = True
+        commit_policy.CONFIG["QUIET_DELAY"] = 1
+        commit_policy.CONFIG["MIN_SLOTS_FILLED"] = 2
+        commit_policy.CONFIG["USE_PRIORS"] = False
+        commit_policy.CONFIG["USE_RISK_MODEL"] = True
+        commit_policy.CONFIG["RISK_VETO_THRESHOLD"] = 0.50
+
+        state = {
+            "slots": {
+                "category": ("casual shoes", 1.0),
+                "colour": ("black", 1.0),
+                "size": (None, 0.0),
+                "brand": (None, 0.0),
+                "max_price": (None, 0.0),
+            },
+            "number_open": False,
+            "recent_correction": False,
+            "words_since_change": 2,
+            "cue_pending": False,
+            "trailing_hedge": False,
+            "slots_changed_since_search": True,
+            "cached_hits": None,
+            "risk_prob": 0.90,
+        }
+        assert commit_policy.decide(state, position=4, searches_used=0) == "wait"
+
+        tools = Tools()
+        agent = Agent(tools)
+        agent.start("veto-prefix")
+        for w in ["black", "casual", "shoes", "hello", "world"]:
+            out = agent.observe(w)
+            assert "commit" not in (out or {})
+        assert tools.searches == 0, f"expected 0 observe searches under veto, got {tools.searches}"
+    finally:
+        commit_policy.CONFIG.clear()
+        commit_policy.CONFIG.update(saved)
+
+
 def main() -> int:
     tests = [
         test_observe_never_raises,
@@ -265,6 +308,7 @@ def main() -> int:
         test_parser_regression_bugs,
         test_100k_filler_stream_latency,
         test_cached_search_keys_query_and_filters,
+        test_decide_risk_veto_blocks_search,
     ]
     for fn in tests:
         fn()
