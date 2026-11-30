@@ -80,3 +80,13 @@ Per request: `score_req = (0.4 + 0.6 * (early_words / total_words) if final == t
   4. `holdout-0074` (`typo`): `"blak"` -> missed `black` (`len=4 < fuzzy_min_len=5`).
   5. `holdout-0077` (`negation`): `"skip black"` -> picked `black` (`"skip"` absent from `NEGATION_MARKERS`).
   6. `holdout-0090` (`typo`): `"Loomys"` -> missed `Loomsy` (`SequenceMatcher` ratio `0.833 < 0.84`).
+
+## Baseline Snapshot (`feat/final` @ `fallback-off-portal`, OFF Mode)
+
+| Dataset | n | SCORE | Accuracy | Wrong Commits | Searches/Req | Mean Latency | p95 Latency |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `dev.jsonl` | 300 | 40.0 | 1.000 | 0 | 1.00 | 0.05 ms/word | 0.03 ms/word |
+| `data/synth.jsonl` | 1800 | 39.8 | 0.994 | 0 | 1.00 | 0.07 ms/word | 0.79 ms/word |
+| `data/unseen.jsonl` | 220 | 40.0 | 1.000 | 0 | 1.00 | 0.06 ms/word | 0.03 ms/word |
+| `data/holdout.jsonl` | 100 | 37.2 | 0.940 | 0 | 1.19 | 0.14 ms/word | 1.16 ms/word |
+

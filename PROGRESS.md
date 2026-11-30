@@ -47,3 +47,9 @@
 - **Phase 8 (Improvement Roadmap):** Created `improvements_roadmap.py` (21 prioritized `IMP-01..IMP-21` stubs, pure Python 3.9 typing, 0 runtime imports) and added `test_no_runtime_import_of_roadmap` in `tests/test_robustness.py` (6/6 pass).
 - **Phase 9 (Fresh-Clone Reproducibility):** Verified full `make all` sequence (`build_lexicon`, `build_priors`, `synth`, `train_risk`, `sweep`, `run_cases`, `test_robustness`, `evaluate`, `stress`, `eval_unseen`) plus `demo/server.py` smoke test inside an isolated `git archive` export (`git clone` blocked in sandbox by `sh.exe` `0xC0000022`). Results matched working copy 100% (`dev 1.000/40.0`, `synth 0.994/39.8`, `unseen 1.000/40.0`, `0` wrong commits).
 - **Phase 10 (Final Audit, Merge & Tag):** Full rule audit passed (0 violations, 0 secrets, 0 Python 3.9 issues, 0 protected-file edits, 0 runtime imports of `improvements_roadmap.py`). Final run: `run_cases` 10/10, `test_robustness` 6/6, `check_filters` 300/300 (1.0000), `stress` 1,800 (0.994 / 39.8 / 0 wrong), `eval_unseen` 220 (1.000 / 40.0 / 0 wrong), `evaluate.py` 300 (1.000 / 40.0 / 0 wrong / 1.00 search / 0.06 ms/word). Fast-forward merged `feat/v1.0` into `main`, created annotated tag `v1.0-safe` (early commits disabled per Phase 3 rule). Target remote URL: `https://github.com/Dhruvplaz-web/IIT.git`.
+
+---
+
+## Final Optimization Sprint (Started `2026-11-30 15:14:03+05:30`, Cap `4h30m`)
+- **Phase 0 (Preflight, `elapsed ~2m`):** Fetched remotes/tags, verified and discarded stale local `QA_PREP.md` diff, branched `feat/final` from `origin/feat/portal-catalogue` (`2da82f6`), tagged and pushed `fallback-off-portal`. Recorded baseline (`run_cases` 10/10, `test_robustness` 6/6, `check_filters` 300/300, `dev` 40.0/1.000/0/1.00/0.05ms, `synth` 39.8/0.994/0/1.00/0.07ms, `unseen` 40.0/1.000/0/1.00/0.06ms, `holdout` 37.2/0.940/0/1.19/0.14ms) in `RESULTS.md`.
+
