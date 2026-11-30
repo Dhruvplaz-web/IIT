@@ -59,6 +59,12 @@
 - **Phase 5 (Acceptance & Final Config, `elapsed ~45m`):** Enforced `MAX_COMMITS_PER_REQUEST=1` (`commit_policy.py`, `agent.py`). Created `tools/bootstrap_ci.py` and `tests/test_decision_robustness.py` (`4/4` pass with early commit temporarily ON). Applied Phase 5 acceptance check ONCE (`n=470` pooled `VALIDATE+HELD-OUT`): candidate (`QD=1, MSF=2, MS=3, BLOCK_MARKER_PREFIX=True`) gained `+3.01` (`CI [+2.05, +3.90]`, `0.64%` wrong) but failed criterion 5 (`searches=1.304 > OFF 1.023+0.25`), so `ENABLE_EARLY_COMMIT` stays `False` with Phase 1/4 fixes active. Regenerated `results/dev_log.jsonl`, `results/unseen_log.jsonl`, `results/holdout_log.jsonl`, saved `results/early/final_eval.csv` + `acceptance_check.json`, and updated `RESULTS.md`.
 - **Phase 6 (Demo & Docs Alignment, `elapsed ~46m`):** Ran all 4 live presets cleanly through `demo/server.py` (`P0052`, `P0296`, `P0555`, `P0819`, `1` search each). Updated `demo/static_facts.json` and added the safe OFF line under the Benchmarks table in `demo/index.html` without altering UI layout. Reconciled `README.md`, `NOTES.md`, `ABSTRACT.md` (`394` words `<=500`), `CHANGELOG.md`, `QA_PREP.md` (added Q&A #28 on wrong-commit trade-off & active gates), `SUBMISSION_CHECKLIST.md`, `docs/portal_facts_for_script.md`, `VIDEO_SCRIPT.md`, and `submission_package/` (`LINKS.txt` placeholders preserved).
 
+---
+
+## Honesty Audit & Early-Commit Re-Decision Sprint (Started `2026-11-30 16:19:58+05:30`, Cap `90m`)
+- **R0 (Preflight, `elapsed ~1m`):** Fetched remotes, branched `feat/final2` from `origin/release/final` (`15d9e53`), verified baseline (`run_cases 10/10`, `test_robustness 12/12`, `test_decision_robustness 4/4`, `check_filters 300/300`, `dev 40.0`, `unseen 40.0`, `synth 40.0`, `holdout 39.8`) and recorded in `RESULTS.md`.
+
+
 
 
 

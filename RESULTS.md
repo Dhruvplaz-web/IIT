@@ -102,4 +102,9 @@ Phase 5 applied the single-shot acceptance check (`tools/bootstrap_ci.py`) to th
 | `data/holdout.jsonl` | 100 | 37.22 (0.940) | **39.78 (1.000)** | **`+2.56 [+0.86, +4.56]`** | 0 | 0.0% | 1.11 | 0.01 / 0.02 | 42.85 (`+3.07`, 0w, 1.42s) |
 | `data/synth.jsonl` | 1800 | 39.78 (0.994) | **40.00 (1.000)** | **`+0.22 [+0.11, +0.38]`** | 0 | 0.0% | 1.00 | 0.01 / 0.02 | 43.61 (`+3.61`, 31w, 1.33s) |
 
+## R0 Baseline (`feat/final2` @ `release/final` `15d9e53`)
+- Tests: `tests/run_cases.py` `10/10`, `tests/test_robustness.py` `12/12`, `tests/test_decision_robustness.py` `4/4`, `tools/check_filters.py` `300/300` (`1.0000`).
+- OFF Mode: `dev.jsonl` `40.0` (`1.000`, `0w`, `1.00s`, `0.01 ms`), `data/unseen.jsonl` `40.0` (`1.000`, `0w`, `1.00s`, `0.01 ms`), `data/synth.jsonl` `40.0` (`1.000`, `0w`, `1.00s`, `0.02 ms`), `data/holdout.jsonl` `39.8` (`1.000`, `0w`, `1.11s`, `0.01 ms`).
+
+
 
