@@ -167,9 +167,13 @@ class Agent:
                 hits = d_state["cached_hits"] or []
                 if len(hits) == 1:
                     pid = hits[0]["product_id"]
-                    allow_commit = self.committed_id is None or (
-                        self.committed_id != pid and self.correction_since_commit
-                    )
+                    max_commits = int(commit_policy.CONFIG.get("MAX_COMMITS_PER_REQUEST", 1))
+                    if max_commits <= 1:
+                        allow_commit = self.committed_id is None
+                    else:
+                        allow_commit = self.committed_id is None or (
+                            self.committed_id != pid and self.correction_since_commit
+                        )
                     if allow_commit:
                         self.committed_id = pid
                         self._committed_filters = {

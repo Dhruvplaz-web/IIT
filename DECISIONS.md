@@ -59,4 +59,10 @@
 - **Why:** False-positive audit on all non-typo tokens across all 4 sets showed `0` FPs at `dl_min_ratio=0.80` (vs `2` FPs `pick`/`wala` at `0.75`). Every switch passed the multi-set gating rule under both OFF and Phase 3 early configs without losing SCORE or adding wrong commits on any set.
 - **Numbers:** OFF mode: `dev 40.00/1.000`, `unseen 40.00/1.000`, `synth 40.00/1.000` (up from `39.78/0.9944`), `holdout 39.78/1.000` (up from `37.22/0.9400`); Phase 3 early mode: `holdout 42.85/1.000/0w`, `synth 43.61/1.000/31w`.
 
+## 2026-11-30 — Phase 5: Single-Shot Acceptance Check & Final Config (`v1.0.1`)
+- **Decision:** Kept `ENABLE_EARLY_COMMIT = False` (and `BLOCK_MARKER_PREFIX = False`, `USE_RISK_MODEL = False`) as the literal defaults in `commit_policy.CONFIG` while retaining all Phase 1 and Phase 4 fixes (`ENABLE_HYPHEN_SIZE_SPLIT = True`, `ENABLE_EXTENDED_NEGATION = True`, `ENABLE_DAMERAU_FUZZY = True`, `MAX_COMMITS_PER_REQUEST = 1`).
+- **Why:** Evaluated ONCE on the pooled `VALIDATE + HELD-OUT` (`n=470`) set via `tools/bootstrap_ci.py`: the Phase 2/3 early candidate (`QD=1, MSF=2, MS=3, PR=True, MC=0.85, BLOCK_MARKER_PREFIX=True`) passed score gain (`+3.01`, CI `[+2.05, +3.90]`), wrong-commit rate (`0.64% <= 1.0%`), per-set non-negativity, `max_p95 <= 5 ms` (`0.71 ms`), and `max_commits = 1`, but exceeded the search-overhead cap (`1.304 > OFF 1.023 + 0.25`, delta `+0.281`; `holdout` `1.42` vs `1.11 + 0.25`). Per Phase 5 rules, early commit remains disabled rather than re-tuning against HELD-OUT.
+- **Numbers:** Final `v1.0.1`: `dev 40.00/1.000`, `unseen 40.00/1.000`, `synth 40.00/1.000` (`+0.22`), `holdout 39.78/1.000` (`+2.56`, CI `[+0.86, +4.56]`), `0` wrong commits everywhere, `0.01–0.02 ms/word`.
+
+
 
