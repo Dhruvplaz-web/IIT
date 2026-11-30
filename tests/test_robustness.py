@@ -207,6 +207,29 @@ def test_parser_regression_bugs() -> None:
     assert agent.tracker.state()["slots"]["category"][0] == "running shoes"
 
 
+def test_100k_filler_stream_latency() -> None:
+    tools = Tools()
+    agent = Agent(tools)
+    t0 = time.perf_counter()
+    agent.start("filler-100k")
+    for _ in range(100000):
+        agent.observe("filler")
+    pid = agent.finish()
+    elapsed_s = time.perf_counter() - t0
+    assert isinstance(pid, str) and pid.startswith("P")
+    assert elapsed_s < 5.0, f"100k repeated filler stream too slow: {elapsed_s:.2f}s"
+
+    # Also verify unique unknown 100k tokens finish well under 5s
+    t1 = time.perf_counter()
+    agent.start("filler-100k-uniq")
+    for i in range(100000):
+        agent.observe(f"zxq{i:06d}")
+    pid2 = agent.finish()
+    elapsed_uniq_s = time.perf_counter() - t1
+    assert isinstance(pid2, str) and pid2.startswith("P")
+    assert elapsed_uniq_s < 5.0, f"100k unique filler stream too slow: {elapsed_uniq_s:.2f}s"
+
+
 def main() -> int:
     tests = [
         test_observe_never_raises,
@@ -216,6 +239,7 @@ def main() -> int:
         test_category_fallback_never_none,
         test_no_runtime_import_of_roadmap,
         test_parser_regression_bugs,
+        test_100k_filler_stream_latency,
     ]
     for fn in tests:
         fn()

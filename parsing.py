@@ -3,9 +3,10 @@
 Python 3.9 compatible, standard library only. Never reads dev.jsonl or test data.
 """
 from difflib import SequenceMatcher
+from functools import lru_cache
 import math
 import re
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
 import lexicon
 
@@ -144,6 +145,10 @@ _DIGIT_K_RE = re.compile(r"^(\d+(?:\.\d+)?)k$")
 _DIGIT_RE = re.compile(r"^\d+(?:\.\d+)?$")
 _NUM_PART_SET: Set[str] = set(_ALL_NUM_WORDS) | set(_ALL_MULTIPLIERS)
 
+_FUZZY_BY_LEN: Dict[int, List[Tuple[str, str, str, FrozenSet[str]]]] = {}
+for _surf, _slot, _canon in _FUZZY_VOCAB:
+    _FUZZY_BY_LEN.setdefault(len(_surf), []).append((_surf, _slot, _canon, frozenset(_surf)))
+
 
 def _normalize_raw_word(raw_word: str) -> Tuple[List[str], bool]:
     """Normalize one streaming input word into sub-tokens and trailing-punct flag."""
@@ -213,35 +218,56 @@ def _edit_distance(a: str, b: str) -> int:
     return prev[-1]
 
 
-def _fuzzy_lookup(token: str) -> Optional[Tuple[str, str, float]]:
-    if len(token) < CONFIG["fuzzy_min_len"] or len(token) > CONFIG["fuzzy_max_len"] or token in _NON_FUZZY:
+@lru_cache(maxsize=4096)
+def _fuzzy_lookup_cached(
+    token: str,
+    min_len: int,
+    max_len: int,
+    min_ratio: float,
+) -> Optional[Tuple[str, str]]:
+    if len(token) < min_len or len(token) > max_len or token in _NON_FUZZY:
         return None
     if any(ch.isdigit() for ch in token):
         return None
-    max_dist = 1 if len(token) <= 7 else 2
+    tlen = len(token)
+    max_dist = 1 if tlen <= 7 else 2
+    tchars = frozenset(token)
     best: Optional[Tuple[float, str, str]] = None
     second_diff_score = 0.0
-    for surface, slot, canon in _FUZZY_VOCAB:
-        if abs(len(surface) - len(token)) > max_dist:
-            continue
-        dist = _edit_distance(token, surface)
-        if dist > max_dist:
-            continue
-        ratio = SequenceMatcher(None, token, surface).ratio()
-        if ratio < CONFIG["fuzzy_min_ratio"]:
-            continue
-        if best is None or ratio > best[0]:
-            if best is not None and (best[1], best[2]) != (slot, canon):
-                second_diff_score = best[0]
-            best = (ratio, slot, canon)
-        elif (best[1], best[2]) != (slot, canon) and ratio > second_diff_score:
-            second_diff_score = ratio
+    for cand_len in range(max(4, tlen - max_dist), tlen + max_dist + 1):
+        for surface, slot, canon, schars in _FUZZY_BY_LEN.get(cand_len, ()):
+            if len(tchars - schars) > max_dist or len(schars - tchars) > max_dist:
+                continue
+            dist = _edit_distance(token, surface)
+            if dist > max_dist:
+                continue
+            ratio = SequenceMatcher(None, token, surface).ratio()
+            if ratio < min_ratio:
+                continue
+            if best is None or ratio > best[0]:
+                if best is not None and (best[1], best[2]) != (slot, canon):
+                    second_diff_score = best[0]
+                best = (ratio, slot, canon)
+            elif (best[1], best[2]) != (slot, canon) and ratio > second_diff_score:
+                second_diff_score = ratio
     if best is None:
         return None
     # Avoid ambiguous ties between different canonical values
     if second_diff_score >= best[0] - 0.01:
         return None
-    return best[1], best[2], CONFIG["conf_fuzzy"]
+    return best[1], best[2]
+
+
+def _fuzzy_lookup(token: str) -> Optional[Tuple[str, str, float]]:
+    hit = _fuzzy_lookup_cached(
+        token,
+        int(CONFIG["fuzzy_min_len"]),
+        int(CONFIG["fuzzy_max_len"]),
+        float(CONFIG["fuzzy_min_ratio"]),
+    )
+    if hit is None:
+        return None
+    return hit[0], hit[1], CONFIG["conf_fuzzy"]
 
 
 class Tracker:
