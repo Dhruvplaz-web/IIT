@@ -336,14 +336,18 @@ class DemoHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         _ = (format, args)
 
-    def _send_json(self, code: int, payload: dict) -> None:
+    def _send_json(self, code: int, payload: dict, close_conn: bool = False) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if close_conn:
+            self.send_header("Connection", "close")
+            self.close_connection = True
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+        self.wfile.flush()
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
@@ -395,7 +399,9 @@ class DemoHandler(BaseHTTPRequestHandler):
             return
         max_bytes = int(CONFIG["max_body_bytes"])
         if length > max_bytes:
-            self._send_json(413, {"error": f"request body exceeds {max_bytes} bytes"})
+            if length <= max_bytes * 4:
+                _ = self.rfile.read(length)
+            self._send_json(413, {"error": f"request body exceeds {max_bytes} bytes"}, close_conn=True)
             return
         raw = self.rfile.read(length) if length > 0 else b"{}"
         try:
