@@ -230,6 +230,30 @@ def test_100k_filler_stream_latency() -> None:
     assert elapsed_uniq_s < 5.0, f"100k unique filler stream too slow: {elapsed_uniq_s:.2f}s"
 
 
+def test_cached_search_keys_query_and_filters() -> None:
+    class _TieTools:
+        def __init__(self):
+            self.calls = []
+
+        def search(self, query="", filters=None, k=10):
+            self.calls.append((query, dict(filters or {}), k))
+            if "leather" in query:
+                return [{"product_id": "P_LEATHER"}, {"product_id": "P_PLAIN"}]
+            return [{"product_id": "P_PLAIN"}, {"product_id": "P_LEATHER"}]
+
+    t = _TieTools()
+    agent = Agent(t)
+    agent.start("cache-tie")
+    same_filters = {"category": "casual shoes", "colour": "black"}
+    h1 = agent._cached_search("black casual shoes", same_filters)
+    h2 = agent._cached_search("leather black casual shoes", same_filters)
+    h1_again = agent._cached_search("black   casual shoes", same_filters)
+    assert h1[0]["product_id"] == "P_PLAIN"
+    assert h2[0]["product_id"] == "P_LEATHER"
+    assert h1_again[0]["product_id"] == "P_PLAIN"
+    assert len(t.calls) == 2
+
+
 def main() -> int:
     tests = [
         test_observe_never_raises,
@@ -240,6 +264,7 @@ def main() -> int:
         test_no_runtime_import_of_roadmap,
         test_parser_regression_bugs,
         test_100k_filler_stream_latency,
+        test_cached_search_keys_query_and_filters,
     ]
     for fn in tests:
         fn()

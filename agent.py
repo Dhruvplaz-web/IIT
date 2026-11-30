@@ -46,10 +46,14 @@ class Agent:
         self.tracker_factory = tracker_factory
         self.priors: Dict[str, int] = _load_json_dict(CONFIG["priors_path"])
         self.risk_model: dict = _load_json_dict(CONFIG["risk_model_path"])
-        self.search_cache: Dict[FrozenSet[Tuple[str, object]], List[dict]] = {}
+        self.search_cache: Dict[
+            Tuple[Tuple[str, ...], FrozenSet[Tuple[str, object]]], List[dict]
+        ] = {}
         self.tracker: Optional[Tracker] = None
         self.request_id: str = ""
         self.words: List[str] = []
+        self.query_tokens: List[str] = []
+        self._searched_token_lens: set = set()
         self.searches_used: int = 0
         self.last_searched_key: Optional[FrozenSet[Tuple[str, object]]] = None
         self.committed_id: Optional[str] = None
@@ -62,6 +66,8 @@ class Agent:
         self.request_id = str(request_id)
         self.tracker = self.tracker_factory()
         self.words = []
+        self.query_tokens = []
+        self._searched_token_lens = set()
         self.searches_used = 0
         self.search_cache = {}
         self.last_searched_key = None
@@ -92,22 +98,28 @@ class Agent:
 
     def _cached_search(self, query: str, filters: Dict[str, object]) -> List[dict]:
         active = {k: v for k, v in filters.items() if v is not None}
-        key = frozenset(active.items())
-        self.last_searched_key = key
+        filter_key = frozenset(active.items())
+        self.last_searched_key = filter_key
+        q_tokens = tuple(w.lower() for w in query.split() if w)
+        key = (q_tokens, filter_key)
         if key in self.search_cache:
             return self.search_cache[key]
         hits = self.tools.search(query, active, k=CONFIG["search_k"])
         self.searches_used += 1
         self.search_cache[key] = hits
+        self._searched_token_lens.add(len(q_tokens))
         return hits
 
     def _build_decision_state(self, state: dict, filters: Dict[str, object], pos: int = 0) -> dict:
         active = {k: v for k, v in filters.items() if v is not None}
-        key = frozenset(active.items())
+        filter_key = frozenset(active.items())
         d_state = dict(state)
         d_state["prior_count"] = self._lookup_prior(active)
-        d_state["slots_changed_since_search"] = key != self.last_searched_key
-        d_state["cached_hits"] = self.search_cache.get(key)
+        d_state["slots_changed_since_search"] = filter_key != self.last_searched_key
+        if self.search_cache and len(self.query_tokens) in self._searched_token_lens:
+            d_state["cached_hits"] = self.search_cache.get((tuple(self.query_tokens), filter_key))
+        else:
+            d_state["cached_hits"] = None
         if commit_policy.CONFIG.get("USE_RISK_MODEL") and self.risk_model:
             d_state["risk_prob"] = commit_policy.score_risk(self.risk_model, state, pos)
         return d_state
@@ -119,6 +131,8 @@ class Agent:
                 self.tracker = self.tracker_factory()
             word_str = "" if word is None else str(word)
             self.words.append(word_str)
+            if word_str:
+                self.query_tokens.extend(w.lower() for w in word_str.split() if w)
             pos = len(self.words)
             state = self.tracker.update(word_str)
             filters, min_conf = self._extract_filters(state)
