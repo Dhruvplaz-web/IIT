@@ -17,48 +17,54 @@
     "name": "synth",
     "file": "data/synth.jsonl",
     "n": 1800,
-    "score": 39.8,
-    "accuracy": 0.994,
+    "score": 40.0,
+    "accuracy": 1.000,
     "wrong_commits": 0,
     "early_share": 0.0,
     "searches": 1.00,
-    "mean_latency_ms": 0.08,
+    "mean_latency_ms": 0.01,
+    "p95_latency_ms": 0.02,
+    "before_score": 39.8,
+    "before_accuracy": 0.994,
     "gate_on_preview": {
-      "score": 40.4,
-      "accuracy": 0.994,
-      "wrong_commits": 21,
-      "early_share": 0.035,
-      "searches": 1.12,
-      "mean_latency_ms": 0.12
+      "score": 43.6,
+      "accuracy": 1.000,
+      "wrong_commits": 31,
+      "early_share": 0.100,
+      "searches": 1.33,
+      "mean_latency_ms": 0.05
     },
     "used_for_tuning": true,
     "kind": "measured",
-    "source": "RESULTS.md"
+    "source": "results/early/final_eval.csv"
   },
   "latencies": {
     "dev": {
-      "mean_ms_per_word": 0.05,
-      "p95_ms_per_word": 0.03,
+      "mean_ms_per_word": 0.01,
+      "p95_ms_per_word": 0.02,
       "searches": 1.00,
       "kind": "measured",
-      "source": "RESULTS.md"
+      "source": "results/early/final_eval.csv"
     },
     "unseen": {
-      "mean_ms_per_word": 0.06,
-      "p95_ms_per_word": 0.04,
+      "mean_ms_per_word": 0.02,
+      "p95_ms_per_word": 0.03,
       "searches": 1.00,
       "before_score": 35.5,
       "before_accuracy": 0.900,
       "before_searches": 1.25,
       "kind": "measured",
-      "source": "RESULTS.md"
+      "source": "results/early/final_eval.csv"
     },
     "holdout": {
-      "mean_ms_per_word": 0.42,
-      "p95_ms_per_word": 2.75,
-      "searches": 1.19,
+      "mean_ms_per_word": 0.01,
+      "p95_ms_per_word": 0.02,
+      "searches": 1.11,
+      "before_score": 37.2,
+      "before_accuracy": 0.940,
+      "before_searches": 1.19,
       "kind": "measured",
-      "source": "RESULTS.md"
+      "source": "results/early/final_eval.csv"
     }
   }
 }

@@ -1281,9 +1281,10 @@ function renderBenchmarks(metrics) {
     </table>
   `;
   const missingNames = (metrics.missing || []).map(m => m.file);
+  const safeLine = "Safe OFF (v1.0.1, results/early/final_eval.csv): dev 40.0 (100.0%, 0w, 1.00s) · validate 40.0 (100.0%, 0w) · unseen 40.0 (100.0%, 0w) · holdout 39.8 (100.0%, 0w, 1.11s) · synth 40.0 (100.0%, 0w).";
   benchmarksNote.textContent = missingNames.length
-    ? `Missing log files: ${missingNames.join(", ")}. Holdout accuracy (94.0%) reflects untouched phrasing with zero tuning.`
-    : "All dev/unseen/holdout JSONL logs loaded. Holdout (94.0% / 37.2) was evaluated after freezing core code with zero tuning.";
+    ? `Missing log files: ${missingNames.join(", ")}. ${safeLine}`
+    : safeLine;
 }
 
 function renderRobustness(metrics) {

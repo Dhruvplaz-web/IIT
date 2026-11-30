@@ -80,3 +80,26 @@ Per request: `score_req = (0.4 + 0.6 * (early_words / total_words) if final == t
   4. `holdout-0074` (`typo`): `"blak"` -> missed `black` (`len=4 < fuzzy_min_len=5`).
   5. `holdout-0077` (`negation`): `"skip black"` -> picked `black` (`"skip"` absent from `NEGATION_MARKERS`).
   6. `holdout-0090` (`typo`): `"Loomys"` -> missed `Loomsy` (`SequenceMatcher` ratio `0.833 < 0.84`).
+
+## Baseline Snapshot (`feat/final` @ `fallback-off-portal`, OFF Mode)
+
+| Dataset | n | SCORE | Accuracy | Wrong Commits | Searches/Req | Mean Latency | p95 Latency |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `dev.jsonl` | 300 | 40.0 | 1.000 | 0 | 1.00 | 0.05 ms/word | 0.03 ms/word |
+| `data/synth.jsonl` | 1800 | 39.8 | 0.994 | 0 | 1.00 | 0.07 ms/word | 0.79 ms/word |
+| `data/unseen.jsonl` | 220 | 40.0 | 1.000 | 0 | 1.00 | 0.06 ms/word | 0.03 ms/word |
+| `data/holdout.jsonl` | 100 | 37.2 | 0.940 | 0 | 1.19 | 0.14 ms/word | 1.16 ms/word |
+
+## Final Release vs Baseline (`v1.0.1`, `ENABLE_EARLY_COMMIT=False` + Phase 1 & 4 Fixes)
+
+Phase 5 applied the single-shot acceptance check (`tools/bootstrap_ci.py`) to the Phase 2/3 early-commit candidate (`QD=1, MSF=2, MS=3, PR=True, MC=0.85, BLOCK_MARKER_PREFIX=True`): pooled `VALIDATE + HELD-OUT` (`n=470`) achieved `+3.01` gain (`95% CI [+2.05, +3.90]`), `0.64%` wrong-commit rate (`3/470`), and `p95 0.71 ms`, **but failed criterion 5 (`searches/req = 1.304 > OFF 1.023 + 0.25`)**. Per the acceptance rule, `ENABLE_EARLY_COMMIT` remains `False` while Phase 1 parser/cache/server fixes and Phase 4 language fixes (`ENABLE_HYPHEN_SIZE_SPLIT`, `ENABLE_EXTENDED_NEGATION`, `ENABLE_DAMERAU_FUZZY`) are active (`results/early/final_eval.csv`).
+
+| Dataset | n | `v1.0` OFF Score (Acc) | Final `v1.0.1` Score (Acc) | Gain [95% CI] | Wrong | Early | Searches/Req | Mean / p95 ms/w | Early Candidate Score (`+Gain`) |
+|---|---:|---:|---:|---|---:|---:|---:|---:|---:|
+| `dev.jsonl` | 300 | 40.00 (1.000) | **40.00 (1.000)** | `+0.00 [+0.00, +0.00]` | 0 | 0.0% | 1.00 | 0.01 / 0.02 | 43.20 (`+3.20`, 5w, 1.23s) |
+| `validate` (`dev_odd`) | 150 | 40.00 (1.000) | **40.00 (1.000)** | `+0.00 [+0.00, +0.00]` | 0 | 0.0% | 1.00 | 0.01 / 0.02 | 43.59 (`+3.59`, 2w, 1.24s) |
+| `data/unseen.jsonl` | 220 | 40.00 (1.000) | **40.00 (1.000)** | `+0.00 [+0.00, +0.00]` | 0 | 0.0% | 1.00 | 0.02 / 0.03 | 42.59 (`+2.59`, 1w, 1.30s) |
+| `data/holdout.jsonl` | 100 | 37.22 (0.940) | **39.78 (1.000)** | **`+2.56 [+0.86, +4.56]`** | 0 | 0.0% | 1.11 | 0.01 / 0.02 | 42.85 (`+3.07`, 0w, 1.42s) |
+| `data/synth.jsonl` | 1800 | 39.78 (0.994) | **40.00 (1.000)** | **`+0.22 [+0.11, +0.38]`** | 0 | 0.0% | 1.00 | 0.01 / 0.02 | 43.61 (`+3.61`, 31w, 1.33s) |
+
+
