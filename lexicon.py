@@ -633,8 +633,11 @@ NEGATION_MARKERS = [
     'instead of',
     'other than',
     'excluding',
+    'without',
     'except',
+    'avoid',
     'never',
+    'skip',
     'not',
 ]
 

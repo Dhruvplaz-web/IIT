@@ -26,6 +26,13 @@ CONFIG = {
     "conf_fuzzy": 0.7,
     "min_plausible_price": 50,
     "max_number_digits": 12,
+    "ENABLE_HYPHEN_SIZE_SPLIT": True,
+    "ENABLE_EXTENDED_NEGATION": True,
+    "extended_negation_phrases": ("skip", "without", "avoid"),
+    "ENABLE_DAMERAU_FUZZY": True,
+    "dl_fuzzy_min_len": 4,
+    "dl_min_ratio": 0.80,
+    "dl_margin": 0.05,
     "non_size_followers": {
         "year", "years", "yr", "yrs", "month", "months", "day", "days",
         "pair", "pairs", "piece", "pieces", "item", "items", "people", "times",
@@ -189,12 +196,18 @@ def _normalize_raw_word(raw_word: str) -> Tuple[List[str], bool]:
         # Strip stray trailing punctuation inside
         low = low.strip(".,;:!?")
         if low:
-            # Split hyphenated compound number words like "twenty-five"
+            # Split hyphenated compound number words like "twenty-five" and optional hyphenated sizes
             if "-" in low and low not in _SLOT_PHRASES and low not in _CUE_PHRASES:
                 parts = [p for p in low.split("-") if p]
                 if parts and all(
                     p in _NUM_PART_SET or _DIGIT_RE.match(p) or _DIGIT_K_RE.match(p)
                     for p in parts
+                ):
+                    tokens.extend(parts)
+                elif (
+                    CONFIG.get("ENABLE_HYPHEN_SIZE_SPLIT")
+                    and parts
+                    and _SLOT_PHRASES.get(" ".join(parts), (None,))[0] == "size"
                 ):
                     tokens.extend(parts)
                 else:
@@ -218,12 +231,33 @@ def _edit_distance(a: str, b: str) -> int:
     return prev[-1]
 
 
+def _damerau_distance(a: str, b: str) -> int:
+    la, lb = len(a), len(b)
+    if abs(la - lb) > 2:
+        return 3
+    d = [[0] * (lb + 1) for _ in range(la + 1)]
+    for i in range(la + 1):
+        d[i][0] = i
+    for j in range(lb + 1):
+        d[0][j] = j
+    for i, ca in enumerate(a, 1):
+        for j, cb in enumerate(b, 1):
+            cost = 0 if ca == cb else 1
+            best = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+            if i > 1 and j > 1 and ca == b[j - 2] and a[i - 2] == cb:
+                best = min(best, d[i - 2][j - 2] + 1)
+            d[i][j] = best
+    return d[la][lb]
+
+
 @lru_cache(maxsize=4096)
 def _fuzzy_lookup_cached(
     token: str,
     min_len: int,
     max_len: int,
     min_ratio: float,
+    use_damerau: bool = False,
+    margin: float = 0.01,
 ) -> Optional[Tuple[str, str]]:
     if len(token) < min_len or len(token) > max_len or token in _NON_FUZZY:
         return None
@@ -238,10 +272,13 @@ def _fuzzy_lookup_cached(
         for surface, slot, canon, schars in _FUZZY_BY_LEN.get(cand_len, ()):
             if len(tchars - schars) > max_dist or len(schars - tchars) > max_dist:
                 continue
-            dist = _edit_distance(token, surface)
+            dist = _damerau_distance(token, surface) if use_damerau else _edit_distance(token, surface)
             if dist > max_dist:
                 continue
-            ratio = SequenceMatcher(None, token, surface).ratio()
+            if use_damerau:
+                ratio = 1.0 - (dist / max(tlen, len(surface)))
+            else:
+                ratio = SequenceMatcher(None, token, surface).ratio()
             if ratio < min_ratio:
                 continue
             if best is None or ratio > best[0]:
@@ -253,18 +290,30 @@ def _fuzzy_lookup_cached(
     if best is None:
         return None
     # Avoid ambiguous ties between different canonical values
-    if second_diff_score >= best[0] - 0.01:
+    if second_diff_score >= best[0] - margin:
         return None
     return best[1], best[2]
 
 
 def _fuzzy_lookup(token: str) -> Optional[Tuple[str, str, float]]:
-    hit = _fuzzy_lookup_cached(
-        token,
-        int(CONFIG["fuzzy_min_len"]),
-        int(CONFIG["fuzzy_max_len"]),
-        float(CONFIG["fuzzy_min_ratio"]),
-    )
+    if CONFIG.get("ENABLE_DAMERAU_FUZZY"):
+        hit = _fuzzy_lookup_cached(
+            token,
+            int(CONFIG["dl_fuzzy_min_len"]),
+            int(CONFIG["fuzzy_max_len"]),
+            float(CONFIG["dl_min_ratio"]),
+            True,
+            float(CONFIG["dl_margin"]),
+        )
+    else:
+        hit = _fuzzy_lookup_cached(
+            token,
+            int(CONFIG["fuzzy_min_len"]),
+            int(CONFIG["fuzzy_max_len"]),
+            float(CONFIG["fuzzy_min_ratio"]),
+            False,
+            0.01,
+        )
     if hit is None:
         return None
     return hit[0], hit[1], CONFIG["conf_fuzzy"]
@@ -445,6 +494,15 @@ class Tracker:
 
         # 1. Check longest-match cue phrases (correction, late, price, size_cue)
         cue_match = self._match_longest_phrase(_CUE_PHRASES)
+        if cue_match is not None:
+            c_start, c_end, kind = cue_match
+            phrase_str = " ".join(self.tokens[c_start:c_end])
+            if (
+                kind == "negation"
+                and not CONFIG.get("ENABLE_EXTENDED_NEGATION")
+                and phrase_str in CONFIG["extended_negation_phrases"]
+            ):
+                cue_match = None
         if cue_match is not None:
             c_start, c_end, kind = cue_match
             span_len = c_end - c_start

@@ -54,3 +54,9 @@
 - **Why:** Judging strictly by TUNE and VALIDATE SCORE per Phase 3 rules, blocking proper prefixes of `CORRECTION_MARKERS` + `LATE_CONSTRAINT_MARKERS` reduced delayed-prefix errors without delaying clean commits, whereas blocking open-clause words (`"for"`, etc.) or `"if you"` merely shifted commits by 1–2 tokens inside 3–4 word fillers and reduced clean earliness. Risk vetoes at `{0.3, 0.5, 0.7}` cut TUNE and VALIDATE scores by `-1.0` to `-2.0` pts despite fewer wrong commits.
 - **Numbers:** `BLOCK_MARKER_PREFIX`: `TUNE 43.3544 (34w)`, `VAL 43.6187 (2w)`; `risk_model.json` TUNE-only CV `AUC 0.9287, Brier 0.0903`.
 
+## 2026-11-30 — Phase 4: General Language Classes
+- **Decision:** Enabled `ENABLE_HYPHEN_SIZE_SPLIT`, `ENABLE_EXTENDED_NEGATION` (`"skip"`, `"without"`, `"avoid"` in `build_lexicon.py`), and `ENABLE_DAMERAU_FUZZY` (`min_len=4`, `min_ratio=0.80`, `margin=0.05`, `conf=0.7 <= 0.8`) in `parsing.CONFIG`.
+- **Why:** False-positive audit on all non-typo tokens across all 4 sets showed `0` FPs at `dl_min_ratio=0.80` (vs `2` FPs `pick`/`wala` at `0.75`). Every switch passed the multi-set gating rule under both OFF and Phase 3 early configs without losing SCORE or adding wrong commits on any set.
+- **Numbers:** OFF mode: `dev 40.00/1.000`, `unseen 40.00/1.000`, `synth 40.00/1.000` (up from `39.78/0.9944`), `holdout 39.78/1.000` (up from `37.22/0.9400`); Phase 3 early mode: `holdout 42.85/1.000/0w`, `synth 43.61/1.000/31w`.
+
+

@@ -335,6 +335,29 @@ def test_demo_server_hardening() -> None:
         server.server_close()
 
 
+def test_phase4_language_classes_and_no_fp() -> None:
+    from parsing import Tracker, _fuzzy_lookup
+
+    # Hyphenated sizes resolve cleanly via split
+    t1 = Tracker()
+    for w in ["red", "extra-large", "jacket"]:
+        t1.update(w)
+    assert t1.finalize()["slots"]["size"][0] == "XL"
+
+    # Extended negation ("skip", "without", "avoid") blocks the following colour
+    t2 = Tracker()
+    for w in ["navy", "shirt", "skip", "olive"]:
+        t2.update(w)
+    assert t2.finalize()["slots"]["colour"][0] == "navy"
+
+    # Damerau transposition & 4-letter typo resolve cleanly while common words do not FP
+    assert _fuzzy_lookup("wihte")[:2] == ("colour", "white")
+    assert _fuzzy_lookup("blak")[:2] == ("colour", "black")
+    assert _fuzzy_lookup("jacekt")[:2] == ("category", "jackets")
+    assert _fuzzy_lookup("pick") is None
+    assert _fuzzy_lookup("wala") is None
+
+
 def main() -> int:
     tests = [
         test_observe_never_raises,
@@ -348,6 +371,7 @@ def main() -> int:
         test_cached_search_keys_query_and_filters,
         test_decide_risk_veto_blocks_search,
         test_demo_server_hardening,
+        test_phase4_language_classes_and_no_fp,
     ]
     for fn in tests:
         fn()

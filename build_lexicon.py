@@ -579,8 +579,11 @@ NEGATION_MARKERS: List[str] = [
     "excluding",
     "instead of",
     "rather than",
+    "without",
     "except",
+    "avoid",
     "never",
+    "skip",
     "not",
 ]
 
