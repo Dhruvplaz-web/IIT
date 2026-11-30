@@ -44,11 +44,16 @@ def _sigmoid(z: float) -> float:
 
 def _load_requests() -> List[dict]:
     reqs: List[dict] = []
-    for path in (CONFIG["synth_path"], CONFIG["dev_path"]):
-        with path.open(encoding="utf-8") as fh:
-            for line in fh:
-                if line.strip():
-                    reqs.append(json.loads(line))
+    with CONFIG["synth_path"].open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                reqs.append(json.loads(line))
+    with CONFIG["dev_path"].open(encoding="utf-8") as fh:
+        for line in fh:
+            if line.strip():
+                row = json.loads(line)
+                if int(row["id"].split("-")[1]) % 2 == 0:
+                    reqs.append(row)
     return reqs
 
 

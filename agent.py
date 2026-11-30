@@ -116,6 +116,7 @@ class Agent:
         active = {k: v for k, v in filters.items() if v is not None}
         filter_key = frozenset(active.items())
         d_state = dict(state)
+        d_state["tail_tokens"] = tuple(state.get("tail_tokens") or ())
         d_state["prior_count"] = self._lookup_prior(active)
         d_state["slots_changed_since_search"] = filter_key != self.last_searched_key
         if self.search_cache and len(self.query_tokens) in self._searched_token_lens:

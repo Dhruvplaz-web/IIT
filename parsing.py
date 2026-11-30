@@ -739,4 +739,5 @@ class Tracker:
             "cue_pending": cue_pending,
             "trailing_hedge": trailing_hedge,
             "last_token_revisable": self._last_token_revisable,
+            "tail_tokens": tuple(self.tokens[-4:]),
         }

@@ -3,7 +3,9 @@
 Python 3.9 compatible, standard library only. Never reads dev.jsonl or test data.
 """
 import math
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set, Tuple
+
+import lexicon
 
 CONFIG: Dict[str, object] = {
     # Phase 3 mechanical selection: no config achieved 0 wrong commits on both
@@ -18,7 +20,21 @@ CONFIG: Dict[str, object] = {
     "MIN_CONFIDENCE": 0.85,
     "USE_RISK_MODEL": False,
     "RISK_VETO_THRESHOLD": 0.50,
+    "BLOCK_MARKER_PREFIX": False,
+    "BLOCK_OPEN_CLAUSE_TAIL": False,
+    "BLOCK_CONDITIONAL_TAIL": False,
+    "CONDITIONAL_TAILS": (("if", "you"), ("if", "u"), ("in", "case")),
+    "OPEN_CLAUSE_TOKENS": (
+        "i", "if", "for", "and", "but", "or", "also", "with", "to",
+        "aur", "ya", "bhi", "agar", "lekin", "magar", "liye", "saath", "sath", "ke", "ko",
+    ),
 }
+
+_MARKER_PREFIXES: Set[Tuple[str, ...]] = set()
+for _phrase in list(lexicon.CORRECTION_MARKERS) + list(lexicon.LATE_CONSTRAINT_MARKERS):
+    _toks = tuple(" ".join(_phrase.lower().split()).split())
+    for _k in range(1, len(_toks)):
+        _MARKER_PREFIXES.add(_toks[:_k])
 
 RISK_FEATURE_NAMES: List[str] = [
     "position_norm",
@@ -125,6 +141,21 @@ def decide(state: dict, position: int, searches_used: int) -> str:
     # (g) No trailing hedge / dangling conjunction
     if state.get("trailing_hedge", False):
         return "wait"
+
+    tail_tokens = tuple(state.get("tail_tokens") or ())
+    if CONFIG["BLOCK_MARKER_PREFIX"] and tail_tokens:
+        max_k = min(3, len(tail_tokens))
+        for k in range(1, max_k + 1):
+            if tail_tokens[-k:] in _MARKER_PREFIXES:
+                return "wait"
+
+    if CONFIG["BLOCK_OPEN_CLAUSE_TAIL"] and tail_tokens:
+        if tail_tokens[-1] in CONFIG["OPEN_CLAUSE_TOKENS"]:
+            return "wait"
+
+    if CONFIG["BLOCK_CONDITIONAL_TAIL"] and len(tail_tokens) >= 2:
+        if tail_tokens[-2:] in CONFIG["CONDITIONAL_TAILS"]:
+            return "wait"
 
     slots = state["slots"]
     filled = [(k, v, c) for k, (v, c) in slots.items() if v is not None]

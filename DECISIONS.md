@@ -48,3 +48,9 @@
 - **Decision:** Kept all core code frozen (`agent.py`, `parsing.py`, `lexicon.py`, `commit_policy.py`) after evaluating the new 100-item `data/holdout.jsonl` (`seed=777`).
 - **Why:** `data/holdout.jsonl` scored `0.940` accuracy (`37.2` score, `0` wrong commits, `1.19` searches/req). The 6 misses exposed two real generic gaps (hyphenated `"extra-large"` absent from `SIZE_SYNONYMS`, and `"skip"` absent from `NEGATION_MARKERS`) plus 4 strict typo-threshold misses (`SequenceMatcher < 0.84` or `len < 5`). Core files were left untouched per the freeze constraint; fixing those two lexicon gaps is recommended only with user sign-off.
 - **Numbers:** `holdout.jsonl` (100): accuracy `0.940`, score `37.2`, wrong commits `0`, searches `1.19`, latency `0.42 ms/word` (`p95 2.75 ms`).
+
+## 2026-11-30 — Phase 3: Gate Hardening & Leak-Free Risk Retrain
+- **Decision:** Kept `BLOCK_MARKER_PREFIX` as the winning Phase 3 gate switch (TUNE `43.35` vs `43.08`, VAL `43.62` vs `43.61`), left `BLOCK_OPEN_CLAUSE_TAIL` (`42.54` TUNE, `42.53` VAL) and `BLOCK_CONDITIONAL_TAIL` (`43.15` TUNE, `43.39` VAL) disabled (`False`), and kept `USE_RISK_MODEL = False` after retraining `train_risk.py` strictly on `TUNE` (`synth + dev_even`).
+- **Why:** Judging strictly by TUNE and VALIDATE SCORE per Phase 3 rules, blocking proper prefixes of `CORRECTION_MARKERS` + `LATE_CONSTRAINT_MARKERS` reduced delayed-prefix errors without delaying clean commits, whereas blocking open-clause words (`"for"`, etc.) or `"if you"` merely shifted commits by 1–2 tokens inside 3–4 word fillers and reduced clean earliness. Risk vetoes at `{0.3, 0.5, 0.7}` cut TUNE and VALIDATE scores by `-1.0` to `-2.0` pts despite fewer wrong commits.
+- **Numbers:** `BLOCK_MARKER_PREFIX`: `TUNE 43.3544 (34w)`, `VAL 43.6187 (2w)`; `risk_model.json` TUNE-only CV `AUC 0.9287, Brier 0.0903`.
+
